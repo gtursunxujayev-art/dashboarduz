@@ -5,7 +5,7 @@ import { calculateBonusRange } from '../../../services/bonus-engine';
 import { buildCacheKey, getOrSet } from '../../../services/cache';
 import { countedCallsWhere } from '../../../services/calls-source';
 import { getCorporateCallDurationByManager } from '../../../services/corporate-call-durations';
-import { type AgentGroup, boardIncomeWhere, canReadLiveLeaderboard, courseScopedIncomeWhere, getAgentLabel, groupAgentRoles, incomeRowSelect, type LeaderboardAgent, loadAdditionalServiceCourseIds, loadAgreementBonusAndDebt, loadPreviousOnlineCourses, mergeAgreementBonusAndDebt, pickLeaderboardWinner, projectMonthlyKutilma, resolveAgentGroup, sumCourseBonusByAgent, summarizeLeaderboardAgents } from '../../../services/dashboard/live-leaderboard';
+import { type AgentGroup, boardIncomeWhere, canReadLiveLeaderboard, courseScopedIncomeWhere, getAgentLabel, groupAgentRoles, incomeRowSelect, type LeaderboardAgent, loadAdditionalServiceCourseIds, loadAgreementBonusAndDebt, loadPreviousOnlineCourses, mergeAgreementBonusAndDebt, pickLeaderboardWinner, projectMonthlyKutilma, resolveAgentGroup, sumBonusByAgent, sumCourseBonusByAgent, summarizeLeaderboardAgents } from '../../../services/dashboard/live-leaderboard';
 import { INCOME_LIFECYCLE_ACTIVE } from '../../../services/income-chain';
 import { excludeTechnicalRows, loadTechnicalSaleIdsForRows } from '../../../services/income-facts';
 
@@ -73,14 +73,12 @@ export const liveLeaderboardProcedures = {
       });
       const rows = excludeTechnicalRows(rowsRaw, await loadTechnicalSaleIdsForRows(ctx.tenantId, rowsRaw, ctx.db));
       const stats = summarizeLeaderboardAgents({ agentIds, rows, todayStart: previousMonthEnd });
-      // Leaderboard bonus: percent of the whole agreement of last month's sales.
-      const bonusByAgent = (await loadAgreementBonusAndDebt({
-        tenantId: ctx.tenantId,
+      // Payroll bonus of last month from the bonus engine: the same number the Bonus page shows (payments and
+      // closures in the month, repayments of earlier sales included), not the Kutilma estimate of the live boards.
+      const bonusByAgent = sumBonusByAgent(
+        (await calculateBonusRange({ tenantId: ctx.tenantId, rangeStart: previousMonthStart, rangeEnd: previousMonthEnd, db: ctx.db })).items,
         agentIds,
-        saleWhere: { entryDate: { gte: previousMonthStart, lte: previousMonthEnd } },
-        now,
-        db: ctx.db,
-      })).bonus;
+      );
 
       return { generatedAt: now.toISOString(), period, winner: pickLeaderboardWinner(groupedAgents, stats, bonusByAgent) };
     }),
