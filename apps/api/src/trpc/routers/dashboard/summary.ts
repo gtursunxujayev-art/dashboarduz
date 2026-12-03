@@ -11,7 +11,7 @@ import { countedCallsWhere } from '../../../services/calls-source';
 import { getCorporateCallDurationByManager } from '../../../services/corporate-call-durations';
 import { readDashboardSettings } from '../../../services/dashboard/dashboard-settings';
 import { canQueryScopedLeads, scopedManagerWhere, scopedResponsibleIds, scopedUserIdWhere } from '../../../services/dashboard/data-scope';
-import { buildSellerPerformance, buildSummaryPieChart, countLeadsByResponsibleUser, countSummaryLeads, listUnmappedSellerNames, markSummarySourceUnavailable, resolveSummaryActivityStatus, summarizeIncomeByManager, summarizeNewSalesByCategory, summarizeTalkTime } from '../../../services/dashboard/summary-metrics';
+import { buildSellerPerformance, buildSummaryPieChart, countLeadsByResponsibleUser, countOpenLeadsByResponsibleUser, isOpenLead, countSummaryLeads, listUnmappedSellerNames, markSummarySourceUnavailable, resolveSummaryActivityStatus, summarizeIncomeByManager, summarizeNewSalesByCategory, summarizeTalkTime } from '../../../services/dashboard/summary-metrics';
 import { createSummarySourceStatus, runSummarySourceWithRetry } from '../../../services/dashboard/summary-sources';
 import { INCOME_LIFECYCLE_ACTIVE } from '../../../services/income-chain';
 import { excludeTechnicalRows, loadTechnicalSaleIdsForRows } from '../../../services/income-facts';
@@ -63,9 +63,12 @@ async function loadSummaryAmoSources(db: DbClient, period: SummaryPeriod, run: S
   const selectedPipelineIds = pipelineIds && pipelineIds.length > 0 ? pipelineIds : (amoContext?.selectedPipelineIds ?? null);
   const { scope } = period;
   let leads: AmoCRMLead[] = [];
+  let openLeads: AmoCRMLead[] = [];
 
   if (amoContext && canQueryScopedLeads(scope)) {
-    leads = await runSummarySourceWithRetry({
+    const leadQuery = { pipelineIds: selectedPipelineIds, responsibleUserIds: scopedResponsibleIds(scope) };
+
+    [leads, openLeads] = await Promise.all([runSummarySourceWithRetry({
       ...run,
       key: 'leads',
       reasonFallback: 'amo_fetch_failed',
@@ -74,24 +77,41 @@ async function loadSummaryAmoSources(db: DbClient, period: SummaryPeriod, run: S
       run: async () => withTimeout(
         getAmoLeads(
           period.tenantId,
-          {
-            pipelineIds: selectedPipelineIds,
-            responsibleUserIds: scopedResponsibleIds(scope),
-            createdAtFrom: period.rangeStart,
-            createdAtTo: period.rangeEnd,
-          },
+          { ...leadQuery, createdAtFrom: period.rangeStart, createdAtTo: period.rangeEnd },
           amoContext,
           db,
         ),
         30_000,
         'amo_leads_timeout',
       ),
-    });
+    }), runSummarySourceWithRetry({
+      ...run,
+      key: 'openLeads',
+      reasonFallback: 'amo_open_leads_fetch_failed',
+      fallback: [] as AmoCRMLead[],
+      // Every lead not yet won or lost, whenever it was created (the snapshot keeps all open leads).
+      run: async () => withTimeout(
+        getAmoLeads(period.tenantId, leadQuery, amoContext, db).then((all) => all.filter(isOpenLead)),
+        30_000,
+        'amo_open_leads_timeout',
+      ),
+    })]);
   } else {
-    markSummarySourceUnavailable(status.leads, amoContext ? 'scope_unavailable' : 'amo_unavailable');
+    const reason = amoContext ? 'scope_unavailable' : 'amo_unavailable';
+
+    markSummarySourceUnavailable(status.leads, reason);
+    markSummarySourceUnavailable(status.openLeads, reason);
   }
 
-  return { amoContext, catalogOptions, selectedPipelineIds, leads, leadsDataAvailable: status.leads.ok };
+  return {
+    amoContext,
+    catalogOptions,
+    selectedPipelineIds,
+    leads,
+    leadsDataAvailable: status.leads.ok,
+    openLeads,
+    openLeadsDataAvailable: status.openLeads.ok,
+  };
 }
 
 /** Notifications, integrations, the period's incomes (technical sales removed), calls and the agents to list. */
@@ -274,6 +294,8 @@ export const summaryProcedures = {
 
         const sellerPerformance = buildSellerPerformance(agentUsers, {
           leadsByResponsibleUser: amo.leadsDataAvailable ? countLeadsByResponsibleUser(leads, leadRules) : new Map<string, { newLeads: number; qualifiedLeads: number }>(),
+          openLeadsByResponsibleUser: amo.openLeadsDataAvailable ? countOpenLeadsByResponsibleUser(amo.openLeads) : new Map<string, number>(),
+          openLeadsDataAvailable: amo.openLeadsDataAvailable,
           salesByManager: income.salesByManager,
           activityByManager: activity.activityByManager,
           talkSecondsByAgent: talk.talkSecondsByAgent,

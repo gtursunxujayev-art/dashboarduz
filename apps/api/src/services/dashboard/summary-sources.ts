@@ -1,6 +1,6 @@
 import { logger } from '../../lib/logger';
 
-type SummarySourceStatusKey = 'amoContext' | 'catalog' | 'leads' | 'activity' | 'corporateCalls';
+type SummarySourceStatusKey = 'amoContext' | 'catalog' | 'leads' | 'openLeads' | 'activity' | 'corporateCalls';
 
 type SummarySourceStatusEntry = {
   ok: boolean;
@@ -16,6 +16,7 @@ export function createSummarySourceStatus(): SummarySourceStatus {
     amoContext: { ok: true, retried: false, reason: null, state: 'ok' },
     catalog: { ok: true, retried: false, reason: null, state: 'ok' },
     leads: { ok: true, retried: false, reason: null, state: 'ok' },
+    openLeads: { ok: true, retried: false, reason: null, state: 'ok' },
     activity: { ok: true, retried: false, reason: null, state: 'ok' },
     corporateCalls: { ok: true, retried: false, reason: null, state: 'ok' },
   };

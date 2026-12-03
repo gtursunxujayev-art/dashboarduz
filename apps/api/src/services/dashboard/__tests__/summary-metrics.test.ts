@@ -7,6 +7,7 @@ import {
   buildSummaryPieChart,
   compareSellerPerformanceRows,
   countLeadsByResponsibleUser,
+  countOpenLeadsByResponsibleUser,
   countSummaryLeads,
   listUnmappedSellerNames,
   resolveSummaryActivityStatus,
@@ -196,6 +197,8 @@ describe('resolveSummaryActivityStatus', () => {
 describe('seller performance rows', () => {
   const inputs: SellerPerformanceInputs = {
     leadsByResponsibleUser: new Map([['501', { newLeads: 3, qualifiedLeads: 1 }]]),
+    openLeadsByResponsibleUser: new Map([['501', 7]]),
+    openLeadsDataAvailable: true,
     salesByManager: new Map([['a', { sales: 1, agreementsAmount: 100, incomeAmount: 50 }]]),
     activityByManager: new Map([['501', { followUpCount: 2, noteCount: 3, stageChangeCount: 4, overdueFollowUpCount: 5, todayFollowUpCount: 6 }]]),
     talkSecondsByAgent: new Map([['a', 90], ['b', 90]]),
@@ -215,6 +218,7 @@ describe('seller performance rows', () => {
       name: 'Aziz',
       newLeads: 3,
       qualifiedLeads: 1,
+      activeLeads: 7,
       sales: 1,
       conversionPercent: 33.33,
       agreementsAmount: 100,
@@ -237,6 +241,12 @@ describe('seller performance rows', () => {
     expect([row.name, row.newLeads, row.conversionPercent, row.agreementsAmount, row.followUpCount]).toEqual(['bobur', null, null, 0, null]);
     // An agent without calls gets 0 calls and 0 long calls.
     expect([row.callsCount, row.longCallsCount]).toEqual([0, 0]);
+    expect(row.activeLeads).toBeNull();
+  });
+
+  it('shows active leads as unknown when open leads were not fetched, 0 for a linked agent without any', () => {
+    expect(buildSellerPerformanceRow(agentA, { ...inputs, openLeadsDataAvailable: false }).activeLeads).toBeNull();
+    expect(buildSellerPerformanceRow(agentA, { ...inputs, openLeadsByResponsibleUser: new Map() }).activeLeads).toBe(0);
   });
 
   it('sorts by talk time, unknown last, then by name', () => {
@@ -248,6 +258,21 @@ describe('seller performance rows', () => {
 
     expect(rows.map((row) => row.name)).toEqual(['Aziz', 'bobur', 'zarina']);
     expect(compareSellerPerformanceRows(rows[0]!, rows[2]!)).toBeLessThan(0);
+  });
+});
+
+describe('countOpenLeadsByResponsibleUser', () => {
+  it('counts leads that are neither won nor lost, per responsible user', () => {
+    const counts = countOpenLeadsByResponsibleUser([
+      { id: 1, status_id: 100, responsible_user_id: 501 },
+      { id: 2, status_id: 200, responsible_user_id: 501 },
+      { id: 3, status_id: 142, responsible_user_id: 501 },
+      { id: 4, status_id: 143, responsible_user_id: 502 },
+      { id: 5, status_id: 100, responsible_user_id: 502 },
+      { id: 6, status_id: 100, responsible_user_id: null },
+    ] as never);
+
+    expect(counts).toEqual(new Map([['501', 2], ['502', 1]]));
   });
 });
 

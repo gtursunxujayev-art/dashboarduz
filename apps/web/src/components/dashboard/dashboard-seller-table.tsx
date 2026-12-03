@@ -119,9 +119,8 @@ export default function DashboardSellerTable({
               <tr>
                 <th>Ism</th>
                 <th className="text-right">Sotuv</th>
+                <th className="text-right">Faol lidlar</th>
                 <th className="text-right">Follow-up</th>
-                <th className="text-right">Yozuvlar</th>
-                <th className="text-right">Bosqich o&apos;zgarishi</th>
                 <th className="text-right">Muddati o&apos;tgan F/U</th>
                 <th className="text-right">{getPeriodFollowUpLabel(range)}</th>
                 {!isTashkiliyOnly && (
@@ -153,13 +152,10 @@ export default function DashboardSellerTable({
                   </span>
                 </td>
                 <td className="tabular whitespace-nowrap text-right">
+                  {renderMetricValue(seller.activeLeads)}
+                </td>
+                <td className="tabular whitespace-nowrap text-right">
                   {renderMetricValue(seller.followUpCount)}
-                </td>
-                <td className="tabular whitespace-nowrap text-right">
-                  {renderMetricValue(seller.noteCount)}
-                </td>
-                <td className="tabular whitespace-nowrap text-right">
-                  {renderMetricValue(seller.stageChangeCount)}
                 </td>
                 <td className={`tabular whitespace-nowrap text-right ${(seller.overdueFollowUpCount ?? 0) > 0 ? 'font-medium text-amber-700' : ''}`}>
                   {renderMetricValue(seller.overdueFollowUpCount)}

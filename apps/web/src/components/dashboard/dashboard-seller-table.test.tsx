@@ -17,7 +17,7 @@ describe('DashboardSellerTable CRM availability', () => {
         isLoading={false}
         sellerPerformance={[{
           userId: '1', name: 'Agent A', sales: 2, agreementsAmount: 100, incomeAmount: 50,
-          talkedSeconds: 0, callsCount: 0, longCallsCount: 0, followUpCount: null, noteCount: null, stageChangeCount: null,
+          talkedSeconds: 0, callsCount: 0, longCallsCount: 0, activeLeads: null, followUpCount: null,
           overdueFollowUpCount: null, todayFollowUpCount: null,
         }]}
         isTashkiliyOnly={false}
@@ -35,7 +35,7 @@ describe('DashboardSellerTable CRM availability', () => {
 
     expect(screen.getByText(/AmoCRM faoliyat ma'lumotlari to'liq yuklanmadi/)).toBeInTheDocument();
     expect(screen.getAllByText(/Agent A/)).toHaveLength(2);
-    expect(screen.getAllByText('-')).toHaveLength(5);
+    expect(screen.getAllByText('-')).toHaveLength(4);
     fireEvent.click(screen.getByRole('button', { name: 'Qayta urinish' }));
     expect(retry).toHaveBeenCalledTimes(1);
   });
@@ -45,8 +45,8 @@ describe('DashboardSellerTable CRM availability', () => {
       <DashboardSellerTable
         isLoading={false}
         sellerPerformance={[
-          { userId: '1', name: 'Agent A', sales: 1, callsCount: 12, longCallsCount: 5, talkedSeconds: 3600, followUpCount: 0, noteCount: 0, stageChangeCount: 0, overdueFollowUpCount: 0, todayFollowUpCount: 0 },
-          { userId: '2', name: 'Agent B', sales: 0, callsCount: 0, longCallsCount: 0, talkedSeconds: 0, followUpCount: 0, noteCount: 0, stageChangeCount: 0, overdueFollowUpCount: 0, todayFollowUpCount: 0 },
+          { userId: '1', name: 'Agent A', sales: 1, callsCount: 12, longCallsCount: 5, talkedSeconds: 3600, activeLeads: 34, followUpCount: 0, overdueFollowUpCount: 0, todayFollowUpCount: 0 },
+          { userId: '2', name: 'Agent B', sales: 0, callsCount: 0, longCallsCount: 0, talkedSeconds: 0, activeLeads: 0, followUpCount: 0, overdueFollowUpCount: 0, todayFollowUpCount: 0 },
         ]}
         isTashkiliyOnly={false}
         range="month"
@@ -62,6 +62,11 @@ describe('DashboardSellerTable CRM availability', () => {
     const headers = screen.getAllByRole('columnheader').map((cell) => cell.textContent);
     const [rowA, rowB] = screen.getAllByRole('row').slice(1).map((row) => Array.from(row.querySelectorAll('td')).map((cell) => cell.textContent));
 
+    expect(headers.slice(0, 4)).toEqual(['Ism', 'Sotuv', 'Faol lidlar', 'Follow-up']);
+    expect(headers).not.toContain('Yozuvlar');
+    expect(headers).not.toContain("Bosqich o'zgarishi");
+    expect(rowA?.[2]).toBe('34');
+    expect(rowB?.[2]).toBe('0');
     expect(headers.slice(-3)).toEqual(["Qo'ng'iroqlar", "4 daq+ qo'ng'iroqlar", 'Suhbat vaqti']);
     expect(rowA?.slice(-3)).toEqual(['12', '5', '3600s']);
     expect(rowB?.slice(-3)).toEqual(['0', '0', '0s']);

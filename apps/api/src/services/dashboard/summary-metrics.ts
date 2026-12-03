@@ -8,6 +8,7 @@ import { classifyIncomeCategory, resolveSaleAgreementAmount } from '../income-fa
 import type { AmoCRMLead } from '../integrations/amocrm';
 import type { AmoCRMActivityDiagnostics, AmoCRMActivityMetrics } from '../integrations/amocrm-activity';
 import { extractLeadValue, humanizeKey } from '../integrations/amocrm-live';
+import { LOST_STATUS_ID, WON_STATUS_ID } from '../sellers/metrics';
 
 import { toPieData } from './catalog-fields';
 import { classifyLeadQualification, type LeadQualificationRules } from './lead-qualification';
@@ -101,6 +102,30 @@ export function countLeadsByResponsibleUser(leads: AmoCRMLead[], rules: LeadQual
       current.qualifiedLeads += 1;
     }
     counts.set(responsibleUserId, current);
+  }
+
+  return counts;
+}
+
+/** A lead still in progress: neither won (142) nor lost (143). */
+export function isOpenLead(lead: AmoCRMLead): boolean {
+  const statusId = lead.status_id === null || lead.status_id === undefined ? '' : String(lead.status_id);
+
+  return statusId !== WON_STATUS_ID && statusId !== LOST_STATUS_ID;
+}
+
+/** Open leads per amoCRM responsible user id; leads without a responsible user are skipped. */
+export function countOpenLeadsByResponsibleUser(leads: AmoCRMLead[]): Map<string, number> {
+  const counts = new Map<string, number>();
+
+  for (const lead of leads) {
+    const responsibleUserId = lead.responsible_user_id !== null && lead.responsible_user_id !== undefined
+      ? String(lead.responsible_user_id)
+      : '';
+
+    if (responsibleUserId && isOpenLead(lead)) {
+      counts.set(responsibleUserId, (counts.get(responsibleUserId) ?? 0) + 1);
+    }
   }
 
   return counts;
@@ -276,6 +301,10 @@ const EMPTY_ACTIVITY: AmoCRMActivityMetrics = {
 
 export type SellerPerformanceInputs = {
   leadsByResponsibleUser: LeadCountsByResponsibleUser;
+  /** Open (not won or lost) leads per amoCRM responsible user id, whenever they were created. */
+  openLeadsByResponsibleUser: Map<string, number>;
+  /** Open leads were fetched; otherwise the active leads cell is unknown (`null`). */
+  openLeadsDataAvailable: boolean;
   salesByManager: Map<string, ManagerSalesStats>;
   activityByManager: Map<string, AmoCRMActivityMetrics>;
   talkSecondsByAgent: Map<string, number>;
@@ -315,6 +344,7 @@ export function buildSellerPerformanceRow(agent: SummaryAgent, inputs: SellerPer
     name: summaryAgentName(agent),
     newLeads: leadMetricsAvailable ? newLeads : null,
     qualifiedLeads: leadMetricsAvailable ? (leadStats?.qualifiedLeads ?? 0) : null,
+    activeLeads: inputs.openLeadsDataAvailable && crmMapped ? (inputs.openLeadsByResponsibleUser.get(responsibleUserId) ?? 0) : null,
     sales: salesStats.sales,
     conversionPercent,
     agreementsAmount: inputs.hideMoney ? 0 : salesStats.agreementsAmount,

@@ -53,6 +53,12 @@ const leadRows = [
   { id: 4, status_id: 300, responsible_user_id: 999 },
   { id: 5, quality: 'Sifatsiz' },
 ];
+// Created before the period: only the open-lead query sees them. 142 (won) and 143 (lost) are not active.
+const extraOpenLeadRows = [
+  { id: 5, status_id: 100, responsible_user_id: 501 },
+  { id: 6, status_id: 142, responsible_user_id: 501 },
+  { id: 7, status_id: 143, responsible_user_id: 501 },
+];
 
 const mockDb = {
   corporateCallDuration: { aggregate: jest.fn() },
@@ -129,7 +135,9 @@ function setUpFixtures(): void {
   mockDb.user.findFirst.mockResolvedValue({ id: ADMIN_ID, amocrmResponsibleUserId: null });
   mockGetTenantAmoCRMContext.mockResolvedValue(amoContext);
   mockCollectCatalogFieldOptions.mockResolvedValue([{ key: 'metadata:source', label: 'Lead source', source: 'catalog' }]);
-  mockGetAmoLeads.mockResolvedValue(leadRows);
+  mockGetAmoLeads.mockImplementation((_tenantId: string, query: { createdAtFrom?: Date }) => Promise.resolve(
+    query.createdAtFrom ? leadRows : [...leadRows, ...extraOpenLeadRows],
+  ));
   mockGetActivityWithin.mockResolvedValue({
     pending: false,
     stale: false,
@@ -155,25 +163,25 @@ const okStatus = { ok: true, retried: false, reason: null, state: 'ok' };
 
 const expectedSellerRows = [
   {
-    userId: 'agent-c', name: 'Zarina', newLeads: null, qualifiedLeads: null, sales: 1, conversionPercent: null,
+    userId: 'agent-c', name: 'Zarina', newLeads: null, qualifiedLeads: null, activeLeads: null, sales: 1, conversionPercent: null,
     agreementsAmount: 500000, incomeAmount: 500000, talkedSeconds: 600, callsCount: 0, longCallsCount: 0,
     followUpCount: null, noteCount: null, stageChangeCount: null, overdueFollowUpCount: null, todayFollowUpCount: null,
     crmAvailability: { mapped: false, completedTasks: false, pendingTasks: false, events: false },
   },
   {
-    userId: 'agent-b', name: 'bobur', newLeads: 1, qualifiedLeads: 1, sales: 1, conversionPercent: 100,
+    userId: 'agent-b', name: 'bobur', newLeads: 1, qualifiedLeads: 1, activeLeads: 1, sales: 1, conversionPercent: 100,
     agreementsAmount: 6000000, incomeAmount: 6000000, talkedSeconds: 360, callsCount: 1, longCallsCount: 1,
     followUpCount: 0, noteCount: 0, stageChangeCount: 0, overdueFollowUpCount: 0, todayFollowUpCount: 0,
     crmAvailability: { mapped: true, completedTasks: true, pendingTasks: true, events: true },
   },
   {
-    userId: 'agent-a', name: 'Aziz', newLeads: 2, qualifiedLeads: 1, sales: 2, conversionPercent: 100,
+    userId: 'agent-a', name: 'Aziz', newLeads: 2, qualifiedLeads: 1, activeLeads: 3, sales: 2, conversionPercent: 100,
     agreementsAmount: 13000000, incomeAmount: 7500000, talkedSeconds: 120, callsCount: 3, longCallsCount: 0,
     followUpCount: 4, noteCount: 2, stageChangeCount: 5, overdueFollowUpCount: 1, todayFollowUpCount: 3,
     crmAvailability: { mapped: true, completedTasks: true, pendingTasks: true, events: true },
   },
   {
-    userId: 'agent-d', name: 'Dilnoza', newLeads: 0, qualifiedLeads: 0, sales: 0, conversionPercent: 0,
+    userId: 'agent-d', name: 'Dilnoza', newLeads: 0, qualifiedLeads: 0, activeLeads: 0, sales: 0, conversionPercent: 0,
     agreementsAmount: 0, incomeAmount: 0, talkedSeconds: 0, callsCount: 0, longCallsCount: 0,
     followUpCount: 1, noteCount: 0, stageChangeCount: 0, overdueFollowUpCount: 2, todayFollowUpCount: 0,
     crmAvailability: { mapped: true, completedTasks: true, pendingTasks: true, events: true },
@@ -198,6 +206,7 @@ describe('dashboard.summary (characterization)', () => {
         amoContext: okStatus,
         catalog: okStatus,
         leads: okStatus,
+        openLeads: okStatus,
         activity: { ok: false, retried: false, reason: 'mapping_missing', state: 'partial' },
         corporateCalls: okStatus,
       },
@@ -261,6 +270,8 @@ describe('dashboard.summary (characterization)', () => {
       amoContext,
       mockDb,
     );
+    // Active leads: every open lead in the pipelines, with no creation-date filter.
+    expect(mockGetAmoLeads).toHaveBeenCalledWith(TENANT_ID, { pipelineIds: ['88'], responsibleUserIds: undefined }, amoContext, mockDb);
     // Calls, long calls and talk time all come from this one query: the tenant's amoCRM calls started in the
     // period (every direction and status); other tenants, providers and periods are filtered out here.
     const periodEntryDate = (mockDb.income.findMany.mock.calls[0]?.[0] as { where: { entryDate: unknown } }).where.entryDate;
@@ -283,11 +294,12 @@ describe('dashboard.summary (characterization)', () => {
     expect(result.selectedPipelineIds).toEqual(['77']);
     expect(sourceStatus.leads).toEqual({ ok: false, retried: true, reason: 'timeout', state: 'timeout' });
     expect(sourceStatus.activity).toEqual({ ok: false, retried: false, reason: 'activity_loading,mapping_missing', state: 'partial' });
-    expect(rows.map((row) => [row.userId, row.newLeads, row.conversionPercent, row.followUpCount, row.crmAvailability])).toEqual([
-      ['agent-c', null, null, null, { mapped: false, completedTasks: false, pendingTasks: false, events: false }],
-      ['agent-b', null, null, null, { mapped: true, completedTasks: false, pendingTasks: false, events: false }],
-      ['agent-a', null, null, null, { mapped: true, completedTasks: false, pendingTasks: false, events: false }],
-      ['agent-d', null, null, null, { mapped: true, completedTasks: false, pendingTasks: false, events: false }],
+    expect(sourceStatus.openLeads).toEqual({ ok: false, retried: true, reason: 'timeout', state: 'timeout' });
+    expect(rows.map((row) => [row.userId, row.newLeads, row.activeLeads, row.conversionPercent, row.followUpCount, row.crmAvailability])).toEqual([
+      ['agent-c', null, null, null, null, { mapped: false, completedTasks: false, pendingTasks: false, events: false }],
+      ['agent-b', null, null, null, null, { mapped: true, completedTasks: false, pendingTasks: false, events: false }],
+      ['agent-a', null, null, null, null, { mapped: true, completedTasks: false, pendingTasks: false, events: false }],
+      ['agent-d', null, null, null, null, { mapped: true, completedTasks: false, pendingTasks: false, events: false }],
     ]);
     expect((result.summary as Record<string, unknown>).totalLeads).toBe(0);
     expect(mockInvalidateCache).toHaveBeenCalledTimes(1);
@@ -322,6 +334,7 @@ describe('dashboard.summary (characterization)', () => {
       amoContext: { ok: false, retried: false, reason: 'amo_not_connected', state: 'unavailable' },
       catalog: { ok: false, retried: false, reason: 'amo_unavailable', state: 'unavailable' },
       leads: { ok: false, retried: false, reason: 'amo_unavailable', state: 'unavailable' },
+      openLeads: { ok: false, retried: false, reason: 'amo_unavailable', state: 'unavailable' },
       activity: { ok: false, retried: false, reason: 'amo_unavailable', state: 'unavailable' },
       corporateCalls: okStatus,
     });
