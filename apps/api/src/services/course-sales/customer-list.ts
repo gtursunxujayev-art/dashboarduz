@@ -4,7 +4,7 @@ import { buildActiveSaleChainMetrics, extractSaleSubTariffId, INCOME_LIFECYCLE_A
 import { resolveSaleAgreementAmount } from '../income-facts';
 
 import { buildCustomerCoursesByCustomer } from './helpers';
-import { activeSalesWhere, managerScopeWhere, type SaleFilter } from './queries';
+import { activeSalesWhere, type DebtStatus, managerScopeWhere, matchesDebtStatus, narrowManagerScope, type SaleFilter } from './queries';
 
 function uniqueIds(values: Array<string | null | undefined>): string[] {
   return Array.from(new Set(values.filter((value): value is string => Boolean(value))));
@@ -48,19 +48,48 @@ export async function listCourseSaleCustomers(params: {
   filters: SaleFilter[];
   entryDate?: { gte: Date; lte: Date };
   query?: string;
+  /** Only this manager's sales (inside the caller's scope). */
+  managerId?: string;
+  /** Only sales still owing money, or only fully paid ones. */
+  debtStatus?: DebtStatus | null;
   page: number;
   limit: number;
 }) {
   const { db, tenantId, scopedManagerUserIds } = params;
-  const where = buildCustomerListWhere(params);
+  const where = {
+    ...buildCustomerListWhere({ ...params, scopedManagerUserIds: narrowManagerScope(scopedManagerUserIds, params.managerId) }),
+    tenantId,
+  };
+  const orderBy = [{ entryDate: 'desc' as const }, { id: 'desc' as const }];
+  const skip = (params.page - 1) * params.limit;
+  let total: number;
+  let pageWhere: Record<string, unknown> = where;
+  let pageWindow: { skip?: number; take?: number } = { skip, take: params.limit };
 
-  const [total, sales] = await Promise.all([
-    db.income.count({ where: { ...where, tenantId } }),
-    db.income.findMany({
-      where: { ...where, tenantId },
-      orderBy: [{ entryDate: 'desc' }, { id: 'desc' }],
-      skip: (params.page - 1) * params.limit,
-      take: params.limit,
+  // Debt comes from each sale's payment chain, not a column: work it out for every matching sale,
+  // keep the ones that pass, then page through those ids.
+  if (params.debtStatus) {
+    const candidates = await db.income.findMany({
+      where,
+      orderBy,
+      select: { id: true, entryDate: true, coursePriceAmount: true, debtAmount: true, paymentAmount: true, remainingDebtAmount: true },
+    });
+    const candidateMetrics = await buildActiveSaleChainMetrics({ tenantId, sales: candidates, db });
+    const matchingIds = candidates
+      .filter((sale) => matchesDebtStatus(candidateMetrics.get(sale.id)?.currentDebtAmount ?? (sale.remainingDebtAmount ?? 0), params.debtStatus))
+      .map((sale) => sale.id);
+
+    total = matchingIds.length;
+    pageWhere = { tenantId, id: { in: matchingIds.slice(skip, skip + params.limit) } };
+    pageWindow = {};
+  } else {
+    total = await db.income.count({ where });
+  }
+
+  const sales = await db.income.findMany({
+      where: pageWhere,
+      orderBy,
+      ...pageWindow,
       select: {
         id: true,
         customerId: true,
@@ -100,8 +129,7 @@ export async function listCourseSaleCustomers(params: {
           },
         },
       },
-    }),
-  ]);
+    });
 
   const customerIds = uniqueIds(sales.map((sale) => sale.customerId));
   const combinedSubTariffIds = uniqueIds([

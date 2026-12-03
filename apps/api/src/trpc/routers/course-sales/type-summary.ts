@@ -1,7 +1,7 @@
 import { courseCategoryLabel, courseTypeCategorySchema } from '@dashboarduz/shared';
 import { z } from 'zod';
 
-import { activeSalesWhere, buildCourseSaleFilters, findCategoryCourseIds, resolveCourseSalesManagerScope, splitTechnicalSales } from '../../../services/course-sales/queries';
+import { activeSalesWhere, buildCourseSaleFilters, debtStatusSchema, findCategoryCourseIds, matchesDebtStatus, narrowManagerScope, resolveCourseSalesManagerScope, splitTechnicalSales } from '../../../services/course-sales/queries';
 import { resolveSaleAgreementAmount, resolveSaleSubTariffId } from '../../../services/income-facts';
 import { buildTariffBreakdown, type TariffBreakdownRow } from '../../../services/tariff-breakdown';
 import { protectedProcedure } from '../../trpc';
@@ -14,10 +14,12 @@ export const courseSalesTypeSummaryProcedures = {
         courseId: z.string().uuid().optional(),
         tariffId: z.string().uuid().optional(),
         subTariffId: z.string().uuid().optional(),
+        managerId: z.string().uuid().optional(),
+        debtStatus: debtStatusSchema.optional(),
       }),
     )
     .query(async ({ ctx, input }) => {
-      const scopedManagerUserIds = await resolveCourseSalesManagerScope(ctx);
+      const scopedManagerUserIds = narrowManagerScope(await resolveCourseSalesManagerScope(ctx), input.managerId);
       const categoryCourseIds = await findCategoryCourseIds(ctx.db, ctx.tenantId, input.category);
 
       if (categoryCourseIds.length === 0) {
@@ -90,16 +92,16 @@ export const courseSalesTypeSummaryProcedures = {
       const filteredSales = input.subTariffId
         ? salesWithResolvedSubTariff.filter((sale) => sale.resolvedSubTariffId === input.subTariffId)
         : salesWithResolvedSubTariff;
-      const {
-        technicalSaleIds,
-        nonTechnicalSales: filteredNonTechnicalSales,
-        nonTechnicalSaleIdSet,
-        chainMetricsBySaleId,
-      } = await splitTechnicalSales({ db: ctx.db, tenantId: ctx.tenantId, sales: filteredSales });
+      const split = await splitTechnicalSales({ db: ctx.db, tenantId: ctx.tenantId, sales: filteredSales });
+      const { technicalSaleIds, chainMetricsBySaleId } = split;
+      const saleDebt = (sale: (typeof filteredSales)[number]) => chainMetricsBySaleId.get(sale.id)?.currentDebtAmount ?? (sale.remainingDebtAmount ?? 0);
+      // The Qarzdorlik filter keeps every number on the page (counts, amounts, tariffs) to the matching sales.
+      const filteredNonTechnicalSales = split.nonTechnicalSales.filter((sale) => matchesDebtStatus(saleDebt(sale), input.debtStatus));
+      const nonTechnicalSaleIdSet = new Set(filteredNonTechnicalSales.map((sale) => sale.id));
       const nonTechnicalSaleCustomerById = new Map(filteredNonTechnicalSales.map((sale) => [sale.id, sale.customerId]));
       const technicalCustomerCount = new Set(
         filteredSales
-          .filter((sale) => technicalSaleIds.has(sale.id))
+          .filter((sale) => technicalSaleIds.has(sale.id) && matchesDebtStatus(saleDebt(sale), input.debtStatus))
           .map((sale) => sale.customerId),
       ).size;
       let movedInCount = 0;

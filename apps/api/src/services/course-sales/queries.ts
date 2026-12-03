@@ -68,6 +68,28 @@ export function managerScopeWhere(scopedManagerUserIds?: readonly string[] | nul
   return scopedManagerUserIds ? { managerUserId: { in: [...scopedManagerUserIds] } } : {};
 }
 
+/** Qarzdorlik filter of the course-sales pages: sales still owing money, or fully paid ones. */
+export const debtStatusSchema = z.enum(['debtors', 'paid']);
+export type DebtStatus = z.infer<typeof debtStatusSchema>;
+
+/** Whether a sale with `debtAmount` left passes the debt filter (no filter passes everything). */
+export function matchesDebtStatus(debtAmount: number, status?: DebtStatus | null): boolean {
+  if (!status) return true;
+
+  return status === 'debtors' ? debtAmount > 0 : debtAmount <= 0;
+}
+
+/**
+ * The caller's manager scope narrowed to one picked manager. A manager outside the scope matches
+ * nothing (`[]`), so the filter can never widen what the caller may see.
+ */
+export function narrowManagerScope(scopedManagerUserIds: readonly string[] | null | undefined, managerId?: string | null): string[] | null {
+  if (!managerId) return scopedManagerUserIds ? [...scopedManagerUserIds] : null;
+  if (scopedManagerUserIds && !scopedManagerUserIds.includes(managerId)) return [];
+
+  return [managerId];
+}
+
 /** `where` for active new sales, limited to the scope's managers when `scopedManagerUserIds` is set. */
 export function activeSalesWhere(params: {
   tenantId: string;

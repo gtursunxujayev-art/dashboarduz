@@ -26,6 +26,8 @@ export function useCategorySalesState({
   const [courseId, setCourseId] = useState('');
   const [tariffId, setTariffId] = useState('');
   const [subTariffId, setSubTariffId] = useState('');
+  const [managerId, setManagerId] = useState('');
+  const [debtStatus, setDebtStatus] = useState<'' | 'debtors' | 'paid'>('');
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -56,6 +58,7 @@ export function useCategorySalesState({
   const deleteCustomerCourseMutation = trpc.customerIncome.deleteCustomerCourse.useMutation();
   const updateCustomerCourseSaleMutation = trpc.customerIncome.updateCustomerCourseSale.useMutation();
   const courses = useMemo(() => optionsQuery.data?.courses || [], [optionsQuery.data]);
+  const managerOptions = useMemo(() => optionsQuery.data?.managers || [], [optionsQuery.data]);
   const selectedCourse = useMemo(
     () => (courses as any[]).find((course: any) => course.id === courseId) || null,
     [courseId, courses],
@@ -117,13 +120,15 @@ export function useCategorySalesState({
   }, [subTariffId, subTariffOptions]);
   useEffect(() => {
     setPage(1);
-  }, [courseId, tariffId, subTariffId, searchQuery]);
+  }, [courseId, tariffId, subTariffId, managerId, debtStatus, searchQuery]);
   const summaryQuery = trpc.courseSales.typeSummary.useQuery(
     {
       category,
       courseId: courseId || undefined,
       tariffId: tariffId || undefined,
       subTariffId: subTariffId || undefined,
+      managerId: managerId || undefined,
+      debtStatus: debtStatus || undefined,
     },
     {
       retry: 1,
@@ -138,6 +143,8 @@ export function useCategorySalesState({
       courseId: courseId || undefined,
       tariffId: tariffId || undefined,
       subTariffId: subTariffId || undefined,
+      managerId: managerId || undefined,
+      debtStatus: debtStatus || undefined,
       query: searchQuery || undefined,
       page,
       limit,
@@ -210,5 +217,5 @@ export function useCategorySalesState({
     }
   }, [editingSaleIncomeId, courseEditTariffId, courseEditSubTariffId, editSubTariffOptions]);
 
-  return { category, title, description, user, trpcUtils, roles, isAdmin, isTashkiliyOnly, courseId, setCourseId, tariffId, setTariffId, subTariffId, setSubTariffId, searchInput, setSearchInput, searchQuery, setSearchQuery, page, setPage, limit, actionError, setActionError, actionSuccess, setActionSuccess, deletingCourseSaleId, setDeletingCourseSaleId, isCourseEditorModalOpen, setIsCourseEditorModalOpen, courseEditorCustomerId, setCourseEditorCustomerId, editingSaleIncomeId, setEditingSaleIncomeId, courseEditCourseId, setCourseEditCourseId, courseEditTariffId, setCourseEditTariffId, courseEditSubTariffId, setCourseEditSubTariffId, optionsQuery, editorOptionsQuery, deleteCustomerCourseMutation, updateCustomerCourseSaleMutation, courses, selectedCourse, scopeCourses, tariffOptions, subTariffOptions, summaryQuery, customersQuery, summary, tariffBreakdown, salesBreakdown, customers, editorCourses, courseEditorCustomer, editTariffOptions, editSubTariffOptions, pagination };
+  return { category, title, description, user, trpcUtils, roles, isAdmin, isTashkiliyOnly, courseId, setCourseId, tariffId, setTariffId, subTariffId, setSubTariffId, managerId, setManagerId, managerOptions, debtStatus, setDebtStatus, searchInput, setSearchInput, searchQuery, setSearchQuery, page, setPage, limit, actionError, setActionError, actionSuccess, setActionSuccess, deletingCourseSaleId, setDeletingCourseSaleId, isCourseEditorModalOpen, setIsCourseEditorModalOpen, courseEditorCustomerId, setCourseEditorCustomerId, editingSaleIncomeId, setEditingSaleIncomeId, courseEditCourseId, setCourseEditCourseId, courseEditTariffId, setCourseEditTariffId, courseEditSubTariffId, setCourseEditSubTariffId, optionsQuery, editorOptionsQuery, deleteCustomerCourseMutation, updateCustomerCourseSaleMutation, courses, selectedCourse, scopeCourses, tariffOptions, subTariffOptions, summaryQuery, customersQuery, summary, tariffBreakdown, salesBreakdown, customers, editorCourses, courseEditorCustomer, editTariffOptions, editSubTariffOptions, pagination };
 }

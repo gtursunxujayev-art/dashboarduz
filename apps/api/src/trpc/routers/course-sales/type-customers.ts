@@ -2,7 +2,7 @@ import { courseTypeCategorySchema } from '@dashboarduz/shared';
 import { z } from 'zod';
 
 import { emptyCustomerPage, listCourseSaleCustomers } from '../../../services/course-sales/customer-list';
-import { buildCourseSaleFilters, findCategoryCourseIds, resolveCourseSalesManagerScope } from '../../../services/course-sales/queries';
+import { buildCourseSaleFilters, debtStatusSchema, findCategoryCourseIds, resolveCourseSalesManagerScope } from '../../../services/course-sales/queries';
 import { protectedProcedure } from '../../trpc';
 
 export const courseSalesTypeCustomerProcedures = {
@@ -14,6 +14,8 @@ export const courseSalesTypeCustomerProcedures = {
         tariffId: z.string().uuid().optional(),
         subTariffId: z.string().uuid().optional(),
         query: z.string().trim().max(120).optional(),
+        managerId: z.string().uuid().optional(),
+        debtStatus: debtStatusSchema.optional(),
         page: z.number().int().min(1).default(1),
         limit: z.number().int().min(1).max(200).default(50),
       }),
@@ -40,6 +42,8 @@ export const courseSalesTypeCustomerProcedures = {
         scopedManagerUserIds: await resolveCourseSalesManagerScope(ctx),
         filters,
         query: input.query?.trim(),
+        managerId: input.managerId,
+        debtStatus: input.debtStatus,
         page: input.page,
         limit: input.limit,
       });

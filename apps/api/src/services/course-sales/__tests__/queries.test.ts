@@ -6,6 +6,8 @@ import {
   activeSalesWhere,
   buildCourseSaleFilters,
   loadSalePaymentTotals,
+  matchesDebtStatus,
+  narrowManagerScope,
   sumPaymentsBySale,
 } from '../queries';
 
@@ -85,6 +87,20 @@ describe('course-sales query builders', () => {
       lifecycleStatus: 'active',
       AND: [{ courseId: 'c1' }],
     });
+  });
+
+  it('matchesDebtStatus: debtors still owe, paid owe nothing, no filter keeps all', () => {
+    expect([matchesDebtStatus(1, 'debtors'), matchesDebtStatus(0, 'debtors')]).toEqual([true, false]);
+    expect([matchesDebtStatus(0, 'paid'), matchesDebtStatus(-5, 'paid'), matchesDebtStatus(1, 'paid')]).toEqual([true, true, false]);
+    expect([matchesDebtStatus(1), matchesDebtStatus(0, null)]).toEqual([true, true]);
+  });
+
+  it('narrowManagerScope picks one manager but never widens the caller scope', () => {
+    expect(narrowManagerScope(null)).toBeNull();
+    expect(narrowManagerScope(['a', 'b'])).toEqual(['a', 'b']);
+    expect(narrowManagerScope(null, 'a')).toEqual(['a']);
+    expect(narrowManagerScope(['a', 'b'], 'b')).toEqual(['b']);
+    expect(narrowManagerScope(['a'], 'z')).toEqual([]);
   });
 
   it('sumPaymentsBySale credits repayments to their sale and skips other sales', () => {
