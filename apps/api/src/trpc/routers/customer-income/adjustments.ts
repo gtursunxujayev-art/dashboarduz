@@ -130,15 +130,29 @@ export const adjustmentProcedures = {
         previousTariff: { select: { id: true, name: true } },
       } satisfies Prisma.IncomeAdjustmentRequestSelect;
 
-      const requests = await ctx.db.incomeAdjustmentRequest.findMany({
-        where,
-        orderBy: [{ createdAt: 'desc' }],
-        take: input?.limit ?? 80,
-        select: {
-          ...requestSelectBase,
-          refundCardNumber: true,
-        },
-      });
+      const select = { ...requestSelectBase, refundCardNumber: true } satisfies Prisma.IncomeAdjustmentRequestSelect;
+      // The newest `limit` requests, plus every pending one however old: a request still waiting for
+      // approval must never fall off the list (the header badge counts all of them).
+      const includeAllPending = !input?.status || input.status === ADJUSTMENT_STATUS_PENDING;
+      const [latestRequests, pendingRequests] = await Promise.all([
+        ctx.db.incomeAdjustmentRequest.findMany({
+          where,
+          orderBy: [{ createdAt: 'desc' }],
+          take: input?.limit ?? 80,
+          select,
+        }),
+        includeAllPending
+          ? ctx.db.incomeAdjustmentRequest.findMany({
+              // AND keeps any status filter in `where`; a plain `status` would replace it.
+              where: { ...where, AND: [{ status: ADJUSTMENT_STATUS_PENDING }] },
+              orderBy: [{ createdAt: 'desc' }],
+              select,
+            })
+          : Promise.resolve([]),
+      ]);
+      const latestIds = new Set(latestRequests.map((request) => request.id));
+      const requests = [...latestRequests, ...pendingRequests.filter((request) => !latestIds.has(request.id))]
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
       const profileSubTariffIds = Array.from(
         new Set(

@@ -198,6 +198,14 @@ describe('adjustment request lists', () => {
     expect(await agent().listAdjustmentRequests({ status: 'approved' })).toEqual([]);
   });
 
+  it('keeps every pending request in the list beyond the limit, so it matches the pending badge', async () => {
+    const requests = await admin().listAdjustmentRequests({ limit: 1 });
+    const badge = await admin().adjustmentBadgeCount();
+
+    expect(requests.map((request) => request.type)).toEqual(['tariff_change', 'refund']);
+    expect(requests.filter((request) => request.status === 'pending')).toHaveLength(badge.pendingTotal);
+  });
+
   it('counts pending requests per type within the viewer scope', async () => {
     expect(await admin().adjustmentBadgeCount()).toEqual({ pendingTotal: 2, pendingRefund: 1, pendingTariffChange: 1, scopedToApproverQueue: true });
     expect(await caller(fixture.otherAgentId, ['Agent']).adjustmentBadgeCount()).toEqual({ pendingTotal: 1, pendingRefund: 0, pendingTariffChange: 1, scopedToApproverQueue: false });
