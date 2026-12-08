@@ -25,10 +25,14 @@ export async function buildCourseSaleFilters(params: {
   tenantId: string;
   courseId?: string;
   categoryCourseIds?: string[];
-  tariffId?: string;
-  subTariffId?: string;
+  /** One tariff, or several (same-named tariffs of different courses). */
+  tariffId?: string | readonly string[];
+  /** One sub-tariff, or several (same-named sub-tariffs of different tariffs). */
+  subTariffId?: string | readonly string[];
 }): Promise<SaleFilter[]> {
   const filters: SaleFilter[] = [];
+  const tariffIds = toIdList(params.tariffId);
+  const subTariffIds = toIdList(params.subTariffId);
 
   if (params.courseId) {
     if (params.categoryCourseIds && !params.categoryCourseIds.includes(params.courseId)) {
@@ -38,12 +42,14 @@ export async function buildCourseSaleFilters(params: {
   } else if (params.categoryCourseIds) {
     filters.push({ courseId: { in: params.categoryCourseIds } });
   }
-  if (params.tariffId) {
-    filters.push({ tariffId: params.tariffId });
+  if (tariffIds.length === 1) {
+    filters.push({ tariffId: tariffIds[0] });
+  } else if (tariffIds.length > 1) {
+    filters.push({ tariffId: { in: tariffIds } });
   }
-  if (params.subTariffId) {
+  if (subTariffIds.length) {
     filters.push({
-      id: { in: await findSaleIdsBySubTariff(params.tenantId, params.subTariffId, [...filters], params.db) },
+      id: { in: await findSaleIdsBySubTariff(params.tenantId, subTariffIds, [...filters], params.db) },
     });
   }
 
@@ -66,6 +72,16 @@ export async function findCategoryCourseIds(db: DbClient, tenantId: string, cate
  */
 export function managerScopeWhere(scopedManagerUserIds?: readonly string[] | null): { managerUserId?: { in: string[] } } {
   return scopedManagerUserIds ? { managerUserId: { in: [...scopedManagerUserIds] } } : {};
+}
+
+/** Several ids picked by one filter option (e.g. every course's "Premium" tariff). */
+export const idListSchema = z.array(z.string().uuid()).max(200);
+
+/** One id, several, or none, as a de-duplicated list without blanks. */
+export function toIdList(value?: string | readonly string[] | null): string[] {
+  if (!value) return [];
+
+  return Array.from(new Set((typeof value === 'string' ? [value] : value).filter(Boolean)));
 }
 
 /** Qarzdorlik filter of the course-sales pages: sales still owing money, or fully paid ones. */

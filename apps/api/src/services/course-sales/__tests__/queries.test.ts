@@ -9,6 +9,7 @@ import {
   matchesDebtStatus,
   narrowManagerScope,
   sumPaymentsBySale,
+  toIdList,
 } from '../queries';
 
 function fakeDb(incomeRows: unknown[] = []) {
@@ -66,6 +67,21 @@ describe('course-sales query builders', () => {
     await expect(buildCourseSaleFilters({ db, tenantId: 't1', courseId: 'c1', subTariffId: 'st1' }))
       .resolves.toEqual([{ courseId: 'c1' }, { id: { in: ['s1', 's2'] } }]);
     expect(findMany.mock.calls[0][0].where).toEqual({ tenantId: 't1', type: 'new_sale', AND: [{ courseId: 'c1' }] });
+  });
+
+  it('buildCourseSaleFilters takes several same-named tariffs and sub-tariffs at once', async () => {
+    const { db } = fakeDb([
+      { id: 's1', courseId: 'c1', tariffId: 'tr1', legacyImportMeta: { saleSubTariffId: 'st1' }, customer: null },
+      { id: 's2', courseId: 'c2', tariffId: 'tr2', legacyImportMeta: { saleSubTariffId: 'st2' }, customer: null },
+      { id: 's3', courseId: 'c2', tariffId: 'tr2', legacyImportMeta: { saleSubTariffId: 'st3' }, customer: null },
+    ]);
+
+    await expect(buildCourseSaleFilters({ db, tenantId: 't1', tariffId: ['tr1', 'tr2'], subTariffId: ['st1', 'st2'] }))
+      .resolves.toEqual([{ tariffId: { in: ['tr1', 'tr2'] } }, { id: { in: ['s1', 's2'] } }]);
+    await expect(buildCourseSaleFilters({ db, tenantId: 't1', tariffId: ['tr1'] }))
+      .resolves.toEqual([{ tariffId: 'tr1' }]);
+    expect(toIdList(['a', '', 'a', 'b'])).toEqual(['a', 'b']);
+    expect(toIdList(undefined)).toEqual([]);
   });
 
   it('buildCustomerListWhere adds the entry-date window and a case-insensitive search', () => {

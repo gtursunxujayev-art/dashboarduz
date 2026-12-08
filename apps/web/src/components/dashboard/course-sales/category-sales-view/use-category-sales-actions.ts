@@ -5,7 +5,7 @@ import { toSlug } from './category-sales-helpers';
 import type { useCategorySalesState } from './use-category-sales-state';
 
 export function useCategorySalesActions(base: ReturnType<typeof useCategorySalesState>) {
-  const { category, courseEditCourseId, courseEditSubTariffId, courseEditTariffId, courseEditorCustomer, courseId, deleteCustomerCourseMutation, editingSaleIncomeId, searchInput, searchQuery, setActionError, setActionSuccess, setCourseEditCourseId, setCourseEditSubTariffId, setCourseEditTariffId, setCourseEditorCustomerId, setDeletingCourseSaleId, setEditingSaleIncomeId, setIsCourseEditorModalOpen, setSearchInput, setSearchQuery, subTariffId, tariffId, trpcUtils, updateCustomerCourseSaleMutation } = base;
+  const { category, courseEditCourseId, courseEditSubTariffId, courseEditTariffId, courseEditorCustomer, deleteCustomerCourseMutation, editingSaleIncomeId, listFilters, searchInput, searchQuery, setActionError, setActionSuccess, setCourseEditCourseId, setCourseEditSubTariffId, setCourseEditTariffId, setCourseEditorCustomerId, setDeletingCourseSaleId, setEditingSaleIncomeId, setIsCourseEditorModalOpen, setSearchInput, setSearchQuery, trpcUtils, updateCustomerCourseSaleMutation } = base;
 
   const applySearch = () => setSearchQuery(searchInput.trim());
   const clearSearch = () => {
@@ -22,10 +22,7 @@ export function useCategorySalesActions(base: ReturnType<typeof useCategorySales
 
         while (currentPage <= totalPages) {
           const response = await trpcUtils.courseSales.typeCustomers.fetch({
-            category,
-            courseId: courseId || undefined,
-            tariffId: tariffId || undefined,
-            subTariffId: subTariffId || undefined,
+            ...listFilters,
             query: searchQuery || undefined,
             page: currentPage,
             limit: pageSize,

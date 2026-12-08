@@ -2,7 +2,7 @@ import { courseTypeCategorySchema } from '@dashboarduz/shared';
 import { z } from 'zod';
 
 import { emptyCustomerPage, listCourseSaleCustomers } from '../../../services/course-sales/customer-list';
-import { buildCourseSaleFilters, debtStatusSchema, findCategoryCourseIds, resolveCourseSalesManagerScope } from '../../../services/course-sales/queries';
+import { buildCourseSaleFilters, debtStatusSchema, findCategoryCourseIds, idListSchema, resolveCourseSalesManagerScope, toIdList } from '../../../services/course-sales/queries';
 import { protectedProcedure } from '../../trpc';
 
 export const courseSalesTypeCustomerProcedures = {
@@ -13,6 +13,9 @@ export const courseSalesTypeCustomerProcedures = {
         courseId: z.string().uuid().optional(),
         tariffId: z.string().uuid().optional(),
         subTariffId: z.string().uuid().optional(),
+        // A tariff / sub-tariff option can stand for several ids: the same name in different courses.
+        tariffIds: idListSchema.optional(),
+        subTariffIds: idListSchema.optional(),
         query: z.string().trim().max(120).optional(),
         managerId: z.string().uuid().optional(),
         debtStatus: debtStatusSchema.optional(),
@@ -32,8 +35,8 @@ export const courseSalesTypeCustomerProcedures = {
         tenantId: ctx.tenantId,
         courseId: input.courseId,
         categoryCourseIds,
-        tariffId: input.tariffId,
-        subTariffId: input.subTariffId,
+        tariffId: toIdList([...toIdList(input.tariffId), ...toIdList(input.tariffIds)]),
+        subTariffId: toIdList([...toIdList(input.subTariffId), ...toIdList(input.subTariffIds)]),
       });
 
       return listCourseSaleCustomers({

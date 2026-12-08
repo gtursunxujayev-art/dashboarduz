@@ -6,6 +6,13 @@ import { trpc } from '@/lib/trpc';
 import { useEffect, useMemo, useState } from 'react';
 import { AGENT_ROLES, type CourseTypeSalesViewProps } from './category-sales-helpers';
 
+type NamedOption = { id: string; name: string; ids: string[] };
+
+/** Same name, whatever the case or spacing: the key of a merged tariff / sub-tariff option. */
+function optionKey(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
 export function useCategorySalesState({
   category,
   title,
@@ -67,32 +74,45 @@ export function useCategorySalesState({
     () => (courseId ? (courses as any[]).filter((course: any) => course.id === courseId) : (courses as any[])),
     [courseId, courses],
   );
+  // Every course has its own "Premium", "Standart"...: one option per name, standing for all of their ids.
   const tariffOptions = useMemo(() => {
-    const map = new Map<string, { id: string; name: string; subTariffs: Array<{ id: string; name: string }> }>();
+    type TariffOption = NamedOption & { subTariffs: Array<{ id: string; name: string }> };
+    const map = new Map<string, TariffOption>();
     for (const course of scopeCourses) {
       for (const tariff of course.tariffs || []) {
-        if (!map.has(tariff.id)) {
-          map.set(tariff.id, tariff);
-        }
+        const key = optionKey(tariff.name);
+        const option: TariffOption = map.get(key) || { id: key, name: tariff.name.trim(), ids: [], subTariffs: [] };
+
+        option.ids.push(tariff.id);
+        option.subTariffs.push(...(tariff.subTariffs || []));
+        map.set(key, option);
       }
     }
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [scopeCourses]);
   const subTariffOptions = useMemo(() => {
-    if (tariffId) {
-      const selectedTariff = tariffOptions.find((tariff) => tariff.id === tariffId);
-      return (selectedTariff?.subTariffs || []).slice().sort((a, b) => a.name.localeCompare(b.name));
-    }
-    const map = new Map<string, { id: string; name: string }>();
-    for (const tariff of tariffOptions) {
-      for (const subTariff of tariff.subTariffs || []) {
-        if (!map.has(subTariff.id)) {
-          map.set(subTariff.id, subTariff);
-        }
+    const sourceTariffs = tariffId ? tariffOptions.filter((tariff) => tariff.id === tariffId) : tariffOptions;
+    const map = new Map<string, NamedOption>();
+    for (const tariff of sourceTariffs) {
+      for (const subTariff of tariff.subTariffs) {
+        const key = optionKey(subTariff.name);
+        const option: NamedOption = map.get(key) || { id: key, name: subTariff.name.trim(), ids: [] };
+
+        if (!option.ids.includes(subTariff.id)) option.ids.push(subTariff.id);
+        map.set(key, option);
       }
     }
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [tariffId, tariffOptions]);
+  // The filters every query of the page sends (summary, list and Excel export), so they always agree.
+  const listFilters = useMemo(() => ({
+    category,
+    courseId: courseId || undefined,
+    tariffIds: tariffOptions.find((tariff) => tariff.id === tariffId)?.ids,
+    subTariffIds: subTariffOptions.find((subTariff) => subTariff.id === subTariffId)?.ids,
+    managerId: managerId || undefined,
+    debtStatus: debtStatus || undefined,
+  }), [category, courseId, tariffId, tariffOptions, subTariffId, subTariffOptions, managerId, debtStatus]);
   useEffect(() => {
     if (!courseId) {
       return;
@@ -122,14 +142,7 @@ export function useCategorySalesState({
     setPage(1);
   }, [courseId, tariffId, subTariffId, managerId, debtStatus, searchQuery]);
   const summaryQuery = trpc.courseSales.typeSummary.useQuery(
-    {
-      category,
-      courseId: courseId || undefined,
-      tariffId: tariffId || undefined,
-      subTariffId: subTariffId || undefined,
-      managerId: managerId || undefined,
-      debtStatus: debtStatus || undefined,
-    },
+    listFilters,
     {
       retry: 1,
       staleTime: 60 * 1000,
@@ -139,12 +152,7 @@ export function useCategorySalesState({
   );
   const customersQuery = trpc.courseSales.typeCustomers.useQuery(
     {
-      category,
-      courseId: courseId || undefined,
-      tariffId: tariffId || undefined,
-      subTariffId: subTariffId || undefined,
-      managerId: managerId || undefined,
-      debtStatus: debtStatus || undefined,
+      ...listFilters,
       query: searchQuery || undefined,
       page,
       limit,
@@ -217,5 +225,5 @@ export function useCategorySalesState({
     }
   }, [editingSaleIncomeId, courseEditTariffId, courseEditSubTariffId, editSubTariffOptions]);
 
-  return { category, title, description, user, trpcUtils, roles, isAdmin, isTashkiliyOnly, courseId, setCourseId, tariffId, setTariffId, subTariffId, setSubTariffId, managerId, setManagerId, managerOptions, debtStatus, setDebtStatus, searchInput, setSearchInput, searchQuery, setSearchQuery, page, setPage, limit, actionError, setActionError, actionSuccess, setActionSuccess, deletingCourseSaleId, setDeletingCourseSaleId, isCourseEditorModalOpen, setIsCourseEditorModalOpen, courseEditorCustomerId, setCourseEditorCustomerId, editingSaleIncomeId, setEditingSaleIncomeId, courseEditCourseId, setCourseEditCourseId, courseEditTariffId, setCourseEditTariffId, courseEditSubTariffId, setCourseEditSubTariffId, optionsQuery, editorOptionsQuery, deleteCustomerCourseMutation, updateCustomerCourseSaleMutation, courses, selectedCourse, scopeCourses, tariffOptions, subTariffOptions, summaryQuery, customersQuery, summary, tariffBreakdown, salesBreakdown, customers, editorCourses, courseEditorCustomer, editTariffOptions, editSubTariffOptions, pagination };
+  return { category, title, description, user, trpcUtils, roles, isAdmin, isTashkiliyOnly, courseId, setCourseId, tariffId, setTariffId, subTariffId, setSubTariffId, managerId, setManagerId, managerOptions, debtStatus, setDebtStatus, listFilters, searchInput, setSearchInput, searchQuery, setSearchQuery, page, setPage, limit, actionError, setActionError, actionSuccess, setActionSuccess, deletingCourseSaleId, setDeletingCourseSaleId, isCourseEditorModalOpen, setIsCourseEditorModalOpen, courseEditorCustomerId, setCourseEditorCustomerId, editingSaleIncomeId, setEditingSaleIncomeId, courseEditCourseId, setCourseEditCourseId, courseEditTariffId, setCourseEditTariffId, courseEditSubTariffId, setCourseEditSubTariffId, optionsQuery, editorOptionsQuery, deleteCustomerCourseMutation, updateCustomerCourseSaleMutation, courses, selectedCourse, scopeCourses, tariffOptions, subTariffOptions, summaryQuery, customersQuery, summary, tariffBreakdown, salesBreakdown, customers, editorCourses, courseEditorCustomer, editTariffOptions, editSubTariffOptions, pagination };
 }

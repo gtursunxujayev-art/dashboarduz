@@ -1,7 +1,7 @@
 import { courseCategoryLabel, courseTypeCategorySchema } from '@dashboarduz/shared';
 import { z } from 'zod';
 
-import { activeSalesWhere, buildCourseSaleFilters, debtStatusSchema, findCategoryCourseIds, matchesDebtStatus, narrowManagerScope, resolveCourseSalesManagerScope, splitTechnicalSales } from '../../../services/course-sales/queries';
+import { activeSalesWhere, buildCourseSaleFilters, debtStatusSchema, findCategoryCourseIds, idListSchema, matchesDebtStatus, narrowManagerScope, resolveCourseSalesManagerScope, splitTechnicalSales, toIdList } from '../../../services/course-sales/queries';
 import { resolveSaleAgreementAmount, resolveSaleSubTariffId } from '../../../services/income-facts';
 import { buildTariffBreakdown, type TariffBreakdownRow } from '../../../services/tariff-breakdown';
 import { protectedProcedure } from '../../trpc';
@@ -14,11 +14,16 @@ export const courseSalesTypeSummaryProcedures = {
         courseId: z.string().uuid().optional(),
         tariffId: z.string().uuid().optional(),
         subTariffId: z.string().uuid().optional(),
+        // A tariff / sub-tariff option can stand for several ids: the same name in different courses.
+        tariffIds: idListSchema.optional(),
+        subTariffIds: idListSchema.optional(),
         managerId: z.string().uuid().optional(),
         debtStatus: debtStatusSchema.optional(),
       }),
     )
     .query(async ({ ctx, input }) => {
+      const tariffIds = toIdList([...toIdList(input.tariffId), ...toIdList(input.tariffIds)]);
+      const subTariffIds = new Set(toIdList([...toIdList(input.subTariffId), ...toIdList(input.subTariffIds)]));
       const scopedManagerUserIds = narrowManagerScope(await resolveCourseSalesManagerScope(ctx), input.managerId);
       const categoryCourseIds = await findCategoryCourseIds(ctx.db, ctx.tenantId, input.category);
 
@@ -27,8 +32,8 @@ export const courseSalesTypeSummaryProcedures = {
           category: input.category,
           categoryLabel: courseCategoryLabel(input.category),
           selectedCourseId: input.courseId || null,
-          selectedTariffId: input.tariffId || null,
-          selectedSubTariffId: input.subTariffId || null,
+          selectedTariffId: tariffIds[0] ?? null,
+          selectedSubTariffId: [...subTariffIds][0] ?? null,
           totals: {
             soldCount: 0,
             fullyPaidCount: 0,
@@ -54,7 +59,7 @@ export const courseSalesTypeSummaryProcedures = {
         tenantId: ctx.tenantId,
         courseId: input.courseId,
         categoryCourseIds,
-        tariffId: input.tariffId,
+        tariffId: tariffIds,
       });
 
       const matchedSales = await ctx.db.income.findMany({
@@ -89,8 +94,8 @@ export const courseSalesTypeSummaryProcedures = {
         ...sale,
         resolvedSubTariffId: resolveSaleSubTariffId(sale),
       }));
-      const filteredSales = input.subTariffId
-        ? salesWithResolvedSubTariff.filter((sale) => sale.resolvedSubTariffId === input.subTariffId)
+      const filteredSales = subTariffIds.size
+        ? salesWithResolvedSubTariff.filter((sale) => subTariffIds.has(sale.resolvedSubTariffId ?? ''))
         : salesWithResolvedSubTariff;
       const split = await splitTechnicalSales({ db: ctx.db, tenantId: ctx.tenantId, sales: filteredSales });
       const { technicalSaleIds, chainMetricsBySaleId } = split;
@@ -125,7 +130,7 @@ export const courseSalesTypeSummaryProcedures = {
               status: 'approved',
               incomeId: { in: Array.from(nonTechnicalSaleIdSet) },
               ...(input.courseId ? { newCourseId: input.courseId } : {}),
-              ...(input.tariffId ? { newTariffId: input.tariffId } : {}),
+              ...(tariffIds.length ? { newTariffId: { in: tariffIds } } : {}),
             },
             select: {
               incomeId: true,
@@ -185,7 +190,7 @@ export const courseSalesTypeSummaryProcedures = {
           if (input.courseId && newCourseId && newCourseId !== input.courseId) {
             continue;
           }
-          if (input.tariffId && newTariffId && newTariffId !== input.tariffId) {
+          if (tariffIds.length && newTariffId && !tariffIds.includes(newTariffId)) {
             continue;
           }
           if (!saleId || !nonTechnicalSaleIdSet.has(saleId)) {
@@ -231,7 +236,7 @@ export const courseSalesTypeSummaryProcedures = {
         breakdownSubTariffIds.length
           ? ctx.db.subTariff.findMany({ where: { tenantId: ctx.tenantId, id: { in: breakdownSubTariffIds } }, select: { id: true, name: true } })
           : Promise.resolve([] as Array<{ id: string; name: string }>),
-        input.courseId && !input.tariffId
+        input.courseId && !tariffIds.length
           ? ctx.db.tariff.findMany({
               where: { tenantId: ctx.tenantId, courseId: input.courseId, isActive: true },
               orderBy: { name: 'asc' },
@@ -249,8 +254,8 @@ export const courseSalesTypeSummaryProcedures = {
         category: input.category,
         categoryLabel: courseCategoryLabel(input.category),
         selectedCourseId: input.courseId || null,
-        selectedTariffId: input.tariffId || null,
-        selectedSubTariffId: input.subTariffId || null,
+        selectedTariffId: tariffIds[0] ?? null,
+        selectedSubTariffId: [...subTariffIds][0] ?? null,
         totals: {
           soldCount: filteredNonTechnicalSales.length,
           fullyPaidCount,

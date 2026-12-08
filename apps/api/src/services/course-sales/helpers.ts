@@ -4,12 +4,15 @@ import { extractSaleSubTariffId } from '../income-chain';
 import { resolveSaleSubTariffId } from '../income-facts';
 import { resolveEffectiveAgreementAmount } from '../technical-income';
 
+/** Ids of the new sales matching `filters` whose resolved sub-tariff is `subTariffId` (or one of several). */
 export async function findSaleIdsBySubTariff(
   tenantId: string,
-  subTariffId: string,
+  subTariffId: string | readonly string[],
   filters: Record<string, unknown>[],
   db: DbClient,
 ): Promise<string[]> {
+  const wanted = new Set(typeof subTariffId === 'string' ? [subTariffId] : subTariffId);
+
   const candidates = await db.income.findMany({
     where: { tenantId, type: 'new_sale', ...(filters.length ? { AND: filters } : {}) },
     select: {
@@ -21,7 +24,7 @@ export async function findSaleIdsBySubTariff(
     },
   });
 
-  return candidates.filter((sale) => resolveSaleSubTariffId(sale) === subTariffId).map((sale) => sale.id);
+  return candidates.filter((sale) => wanted.has(resolveSaleSubTariffId(sale) ?? '')).map((sale) => sale.id);
 }
 
 type CustomerCourseEntry = {
