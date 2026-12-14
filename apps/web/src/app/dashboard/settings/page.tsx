@@ -6,7 +6,8 @@ import { trpc } from '@/lib/trpc';
 import { useAuth } from '@/contexts/auth-context';
 import MultiSelectDropdown from '@/components/dashboard/multi-select-dropdown';
 import { PageHeader } from '@/components/ui/page-header';
-import { IconBuilding, IconCash, IconDeviceFloppy, IconLock, IconShieldLock } from '@tabler/icons-react';
+import { IconBuilding, IconCash, IconDeviceFloppy, IconLock, IconMapPin, IconShieldLock } from '@tabler/icons-react';
+import { SaleSourcesPanel } from './_components/sale-sources-panel';
 import type { Icon } from '@tabler/icons-react';
 
 type FieldOption = {
@@ -181,6 +182,7 @@ export default function SettingsPage() {
     ...(!isTashkiliyOnly
       ? [
         { id: 'settings-workspace', label: 'Ish maydoni', icon: IconBuilding },
+        { id: 'settings-sale-sources', label: 'Qayerdan', icon: IconMapPin },
         { id: 'settings-salary', label: 'Maosh va bonus sozlamalari', icon: IconCash },
       ]
       : []),
@@ -371,6 +373,10 @@ export default function SettingsPage() {
                 </button>
               </div>
             </form>
+          )}
+
+          {!isTashkiliyOnly && (
+            <SaleSourcesPanel id="settings-sale-sources" canEdit={isAdmin} />
           )}
 
           {!isTashkiliyOnly && (

@@ -132,6 +132,22 @@ describe('createIncomeEntry: new sale', () => {
     expect(allowed.income.remainingDebtAmount).toBe(2_000_000);
   });
 
+  it('stores the chosen sale source, and requires one only while the workspace has active sources', async () => {
+    const plain = await create(fixture, baseSale(fixture));
+    expect(plain.income.saleSourceId).toBeNull();
+
+    const [instagram] = fixture.store.seed('SaleSource', [{ tenantId: fixture.tenantId, name: 'Instagram', sortOrder: 0, isActive: true }]);
+    const [archived] = fixture.store.seed('SaleSource', [{ tenantId: fixture.tenantId, name: 'Eski', sortOrder: 1, isActive: false }]);
+    const [foreign] = fixture.store.seed('SaleSource', [{ tenantId: 'other-tenant', name: 'Telegram', sortOrder: 0, isActive: true }]);
+
+    await expect(create(fixture, baseSale(fixture, { customerNumber: '998901112244' }))).rejects.toThrow('Mijoz qayerdan kelganini tanlang.');
+    await expect(create(fixture, baseSale(fixture, { customerNumber: '998901112244', saleSourceId: String(archived!.id) }))).rejects.toThrow("Tanlangan 'Qayerdan' manbasi topilmadi.");
+    await expect(create(fixture, baseSale(fixture, { customerNumber: '998901112244', saleSourceId: String(foreign!.id) }))).rejects.toThrow("Tanlangan 'Qayerdan' manbasi topilmadi.");
+
+    const sourced = await create(fixture, baseSale(fixture, { customerNumber: '998901112244', saleSourceId: String(instagram!.id) }));
+    expect(sourced.income.saleSourceId).toBe(instagram!.id);
+  });
+
   it('requires a sub-tariff when the tariff has active ones, and only of that tariff', async () => {
     fixture.store.seed('SubTariff', [{ tenantId: fixture.tenantId, tariffId: fixture.tariffId, name: 'Evening' }]);
     const [foreign] = fixture.store.seed('SubTariff', [{ tenantId: fixture.tenantId, tariffId: fixture.otherTariffId, name: 'Weekend' }]);

@@ -27,6 +27,7 @@ export function useIncomeForm() {
   const [courseId, setCourseId] = useState('');
   const [tariffId, setTariffId] = useState('');
   const [subTariffId, setSubTariffId] = useState('');
+  const [saleSourceId, setSaleSourceId] = useState('');
   const [coursePriceInput, setCoursePriceInput] = useState('');
   const [paymentInput, setPaymentInput] = useState('');
   const [deadline, setDeadline] = useState('');
@@ -77,6 +78,13 @@ export function useIncomeForm() {
   const [editForm, setEditForm] = useState<EditIncomeForm | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const managers = useMemo(() => formOptionsQuery.data?.managers || [], [formOptionsQuery.data]);
+  // "Qayerdan" options, edited in Settings. Only active ones are listed.
+  const saleSourcesQuery = trpc.saleSources.list.useQuery(undefined, {
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+  const saleSourceOptions = useMemo(() => saleSourcesQuery.data || [], [saleSourcesQuery.data]);
   const courseOptions = useMemo(() => formOptionsQuery.data?.courses || [], [formOptionsQuery.data]);
   const groupedCourseOptions = useMemo(
     () => [
@@ -381,5 +389,5 @@ export function useIncomeForm() {
     }
   }, [editForm, editSubTariffOptions]);
 
-  return { utils, user, isAdmin, isTeamLeader, entryDate, setEntryDate, managerUserId, setManagerUserId, customerNumber, setCustomerNumber, customerName, setCustomerName, telegramUsername, setTelegramUsername, type, setType, debtSourceIncomeId, setDebtSourceIncomeId, courseId, setCourseId, tariffId, setTariffId, subTariffId, setSubTariffId, coursePriceInput, setCoursePriceInput, paymentInput, setPaymentInput, deadline, setDeadline, error, setError, success, setSuccess, fieldErrors, setFieldErrors, recentLimit, setRecentLimit, recentSearchQuery, setRecentSearchQuery, skipTelegramNotification, setSkipTelegramNotification, exportDateFrom, setExportDateFrom, exportDateTo, setExportDateTo, exportError, setExportError, exportSuccess, setExportSuccess, customerInputWrapperRef, isCustomerSuggestionsOpen, setIsCustomerSuggestionsOpen, formOptionsQuery, incomesQuery, searchCustomersQuery, createIncomeMutation, updateIncomeMutation, deleteIncomeMutation, exportIncomesMutation, deletingIncomeId, setDeletingIncomeId, editForm, setEditForm, editError, setEditError, managers, courseOptions, groupedCourseOptions, debtOptions, customers, customerByNumber, selectedCustomer, customerOutstandingDebtsQuery, customerSuggestions, isExistingCustomer, debtOptionsForCustomer, isDebtLookupPending, canUseRepayment, selectedDebt, clearFieldError, tariffOptions, subTariffOptions, editTariffOptions, editSubTariffOptions, resolvedEditSubTariffId, editDebtAfterFirstPayment, coursePriceAmount, paymentAmount, sourceDebtAmount, remainingDebtAmount };
+  return { utils, user, isAdmin, isTeamLeader, entryDate, setEntryDate, managerUserId, setManagerUserId, customerNumber, setCustomerNumber, customerName, setCustomerName, telegramUsername, setTelegramUsername, type, setType, debtSourceIncomeId, setDebtSourceIncomeId, courseId, setCourseId, tariffId, setTariffId, subTariffId, setSubTariffId, saleSourceId, setSaleSourceId, saleSourcesQuery, saleSourceOptions, coursePriceInput, setCoursePriceInput, paymentInput, setPaymentInput, deadline, setDeadline, error, setError, success, setSuccess, fieldErrors, setFieldErrors, recentLimit, setRecentLimit, recentSearchQuery, setRecentSearchQuery, skipTelegramNotification, setSkipTelegramNotification, exportDateFrom, setExportDateFrom, exportDateTo, setExportDateTo, exportError, setExportError, exportSuccess, setExportSuccess, customerInputWrapperRef, isCustomerSuggestionsOpen, setIsCustomerSuggestionsOpen, formOptionsQuery, incomesQuery, searchCustomersQuery, createIncomeMutation, updateIncomeMutation, deleteIncomeMutation, exportIncomesMutation, deletingIncomeId, setDeletingIncomeId, editForm, setEditForm, editError, setEditError, managers, courseOptions, groupedCourseOptions, debtOptions, customers, customerByNumber, selectedCustomer, customerOutstandingDebtsQuery, customerSuggestions, isExistingCustomer, debtOptionsForCustomer, isDebtLookupPending, canUseRepayment, selectedDebt, clearFieldError, tariffOptions, subTariffOptions, editTariffOptions, editSubTariffOptions, resolvedEditSubTariffId, editDebtAfterFirstPayment, coursePriceAmount, paymentAmount, sourceDebtAmount, remainingDebtAmount };
 }

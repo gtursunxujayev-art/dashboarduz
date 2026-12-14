@@ -45,6 +45,8 @@ export const createIncomeSchema = z.object({
   coursePriceAmount: z.number().int().min(0).optional(),
   paymentAmount: z.number().int().min(0),
   deadline: z.string().optional(),
+  /** New sale only: where the customer came from ("Qayerdan"). Required while the workspace has active sources. */
+  saleSourceId: z.string().uuid().optional(),
 });
 
 export type IncomeType = z.infer<typeof incomeTypeSchema>;

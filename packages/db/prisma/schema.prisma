@@ -57,6 +57,7 @@ model Tenant {
   amocrmTasks AmocrmTask[]
   amocrmEvents AmocrmEvent[]
   amocrmReferences AmocrmReference[]
+  saleSources SaleSource[]
 
   @@map("tenants")
 }
@@ -548,6 +549,7 @@ model Income {
   legacyImportSource String?
   historicalImportSessionId String?
   legacyImportMeta   Json?
+  saleSourceId       String?  // new_sale only: where the customer came from ("Qayerdan")
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
@@ -558,6 +560,7 @@ model Income {
   course   Course?  @relation(fields: [courseId], references: [id], onDelete: SetNull)
   tariff   Tariff?  @relation(fields: [tariffId], references: [id], onDelete: SetNull)
   historicalImportSession HistoricalImportSession? @relation(fields: [historicalImportSessionId], references: [id], onDelete: SetNull)
+  saleSource SaleSource? @relation(fields: [saleSourceId], references: [id], onDelete: SetNull)
   adjustmentRequests IncomeAdjustmentRequest[]
 
   relatedDebtIncome Income? @relation("DebtRepaymentSource", fields: [relatedDebtIncomeId], references: [id], onDelete: SetNull)
@@ -578,9 +581,30 @@ model Income {
   @@index([lifecycleStatus])
   @@index([relatedDebtIncomeId])
   @@index([historicalImportSessionId])
+  @@index([tenantId, saleSourceId, entryDate])
   @@unique([tenantId, legacyImportKey])
   @@unique([tenantId, id]) // target of composite tenant-safe foreign keys
   @@map("incomes")
+}
+
+// "Qayerdan": the channels a customer can come from (Instagram, referral, ...), edited in Settings and picked
+// on every new sale. Archived (isActive false) sources stay linked to old sales but leave the sale form.
+model SaleSource {
+  id        String   @id @default(uuid())
+  tenantId  String
+  name      String
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  incomes Income[]
+
+  @@unique([tenantId, name])
+  @@unique([tenantId, id])
+  @@index([tenantId, isActive, sortOrder])
+  @@map("sale_sources")
 }
 
 // The historical income import feature code was removed (it had been disabled). The model and the

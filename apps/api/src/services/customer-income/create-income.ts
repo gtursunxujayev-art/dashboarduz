@@ -150,7 +150,8 @@ export async function createIncomeEntry(params: {
       throw new TRPCError({ code: 'BAD_REQUEST', message: 'Course price cannot be negative.' });
     }
 
-    const [course, tariff, activeSubTariffCount] = await Promise.all([
+    // "Qayerdan": required while the workspace has active sources; an archived or foreign source is refused.
+    const [course, tariff, activeSubTariffCount, activeSaleSourceCount, saleSource] = await Promise.all([
       db.course.findFirst({
         where: {
           id: input.courseId,
@@ -171,7 +172,18 @@ export async function createIncomeEntry(params: {
           isActive: true,
         },
       }),
+      db.saleSource.count({ where: { tenantId, isActive: true } }),
+      input.saleSourceId
+        ? db.saleSource.findFirst({ where: { id: input.saleSourceId, tenantId, isActive: true }, select: { id: true } })
+        : Promise.resolve(null),
     ]);
+
+    if (input.saleSourceId && !saleSource) {
+      throw new TRPCError({ code: 'BAD_REQUEST', message: "Tanlangan 'Qayerdan' manbasi topilmadi." });
+    }
+    if (!input.saleSourceId && activeSaleSourceCount > 0) {
+      throw new TRPCError({ code: 'BAD_REQUEST', message: "Mijoz qayerdan kelganini tanlang." });
+    }
 
     if (!course || !tariff) {
       throw new TRPCError({ code: 'BAD_REQUEST', message: 'Course or tariff not found.' });
@@ -221,6 +233,7 @@ export async function createIncomeEntry(params: {
           debtAmount: input.coursePriceAmount,
           paymentAmount: input.paymentAmount,
           remainingDebtAmount,
+          saleSourceId: saleSource?.id ?? null,
           legacyImportMeta: selectedSubTariffId
             ? ({ [SALE_SUB_TARIFF_META_KEY]: selectedSubTariffId } as Prisma.InputJsonValue)
             : undefined,

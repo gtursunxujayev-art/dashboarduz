@@ -17,6 +17,7 @@ import { integrationsRouter } from './integrations';
 import { leadsRouter } from './leads';
 import { notificationsRouter } from './notifications';
 import { reportsRouter } from './reports';
+import { saleSourcesRouter } from './sale-sources';
 import { sellersRouter } from './sellers';
 import { telegramBotRouter } from './telegram-bot';
 import { tenantRouter } from './tenant';
@@ -33,6 +34,7 @@ export const appRouter = router({
   tenant: tenantRouter,
   dashboard: dashboardRouter,
   customerIncome: customerIncomeRouter,
+  saleSources: saleSourcesRouter,
   bonus: bonusRouter,
   courseSales: courseSalesRouter,
   telegramBot: telegramBotRouter,

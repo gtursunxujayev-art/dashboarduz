@@ -16,8 +16,9 @@ function SummaryRow({ label, children }: { label: ReactNode; children: ReactNode
 
 /** Live read-out of what the entry form will save, so the operator can check it before submitting. */
 function EntrySummary({ vm }: { vm: IncomePageModel }) {
-  const { customerName, customerNumber, entryDate, formatIncomeType, managerUserId, managers, paymentInput, remainingDebtAmount, type } = vm;
+  const { customerName, customerNumber, entryDate, formatIncomeType, managerUserId, managers, paymentInput, remainingDebtAmount, saleSourceId, saleSourceOptions, type } = vm;
   const managerLabel = managers.find((manager) => manager.id === managerUserId)?.label;
+  const saleSourceLabel = saleSourceOptions.find((source) => source.id === saleSourceId)?.name;
 
   return (
     <section className="panel">
@@ -44,6 +45,7 @@ function EntrySummary({ vm }: { vm: IncomePageModel }) {
             ) : '-'}
           </SummaryRow>
           <SummaryRow label="To'lov turi">{type ? formatIncomeType(type) : '-'}</SummaryRow>
+          {type === 'new_sale' ? <SummaryRow label="Qayerdan">{saleSourceLabel || '-'}</SummaryRow> : null}
         </dl>
 
         <div className="mt-3 grid grid-cols-2 gap-3">

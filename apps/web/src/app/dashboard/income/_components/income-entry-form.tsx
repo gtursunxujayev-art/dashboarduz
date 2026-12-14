@@ -84,7 +84,7 @@ function FormStep({
 }
 
 export function IncomeEntryForm({ vm }: { vm: IncomePageModel }) {
-  const { canUseRepayment, clearFieldError, courseId, coursePriceInput, createIncomeMutation, customerInputWrapperRef, customerName, customerNumber, customerSuggestions, deadline, debtOptionsForCustomer, debtSourceIncomeId, entryDate, error, fieldErrors, formOptionsQuery, groupedCourseOptions, handleSubmit, isAdmin, isCustomerSuggestionsOpen, isDebtLookupPending, isExistingCustomer, managerUserId, managers, paymentInput, remainingDebtAmount, selectedCustomer, setCourseId, setCoursePriceInput, setCustomerName, setCustomerNumber, setDeadline, setDebtSourceIncomeId, setEntryDate, setIsCustomerSuggestionsOpen, setManagerUserId, setPaymentInput, setSkipTelegramNotification, setSubTariffId, setTariffId, setTelegramUsername, setType, skipTelegramNotification, sourceDebtAmount, subTariffId, subTariffOptions, success, tariffId, tariffOptions, telegramUsername, type } = vm;
+  const { canUseRepayment, saleSourceId, setSaleSourceId, saleSourceOptions, saleSourcesQuery, clearFieldError, courseId, coursePriceInput, createIncomeMutation, customerInputWrapperRef, customerName, customerNumber, customerSuggestions, deadline, debtOptionsForCustomer, debtSourceIncomeId, entryDate, error, fieldErrors, formOptionsQuery, groupedCourseOptions, handleSubmit, isAdmin, isCustomerSuggestionsOpen, isDebtLookupPending, isExistingCustomer, managerUserId, managers, paymentInput, remainingDebtAmount, selectedCustomer, setCourseId, setCoursePriceInput, setCustomerName, setCustomerNumber, setDeadline, setDebtSourceIncomeId, setEntryDate, setIsCustomerSuggestionsOpen, setManagerUserId, setPaymentInput, setSkipTelegramNotification, setSubTariffId, setTariffId, setTelegramUsername, setType, skipTelegramNotification, sourceDebtAmount, subTariffId, subTariffOptions, success, tariffId, tariffOptions, telegramUsername, type } = vm;
 
   // UI-only progress markers for the step rail; validation itself stays in the page model.
   const hasDetailsStep = type === 'repayment' || type === 'new_sale';
@@ -94,7 +94,7 @@ export function IncomeEntryForm({ vm }: { vm: IncomePageModel }) {
     payment: Boolean(type),
     details: type === 'repayment'
       ? Boolean(debtSourceIncomeId && paymentInput)
-      : Boolean(courseId && tariffId && (subTariffOptions.length === 0 || subTariffId) && coursePriceInput),
+      : Boolean(courseId && tariffId && (subTariffOptions.length === 0 || subTariffId) && (saleSourceOptions.length === 0 || saleSourceId) && coursePriceInput),
   };
 
   return (
@@ -379,7 +379,7 @@ export function IncomeEntryForm({ vm }: { vm: IncomePageModel }) {
                 title="Kurs"
                 icon={IconSchool}
                 done={stepDone.details}
-                invalid={hasError(fieldErrors, ['courseId', 'tariffId', 'subTariffId', 'coursePriceInput', 'paymentInput'])}
+                invalid={hasError(fieldErrors, ['courseId', 'tariffId', 'subTariffId', 'saleSourceId', 'coursePriceInput', 'paymentInput'])}
                 last
               >
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -452,7 +452,36 @@ export function IncomeEntryForm({ vm }: { vm: IncomePageModel }) {
                       {fieldErrors.subTariffId && <p className="field-error">{fieldErrors.subTariffId}</p>}
                     </div>
                   )}
+
+                  <div>
+                    <label htmlFor="income-sale-source" className="field-label">
+                      Qayerdan {saleSourceOptions.length > 0 ? <Required /> : null}
+                    </label>
+                    <select
+                      id="income-sale-source"
+                      value={saleSourceId}
+                      onChange={(event) => {
+                        setSaleSourceId(event.target.value);
+                        clearFieldError('saleSourceId');
+                      }}
+                      disabled={saleSourcesQuery.isLoading || saleSourceOptions.length === 0}
+                      className={fieldClass(fieldErrors, 'saleSourceId')}
+                    >
+                      <option value="">{saleSourcesQuery.isLoading ? 'Yuklanmoqda...' : 'Manbani tanlang'}</option>
+                      {saleSourceOptions.map((source) => (
+                        <option key={source.id} value={source.id}>
+                          {source.name}
+                        </option>
+                      ))}
+                    </select>
+                    {fieldErrors.saleSourceId ? (
+                      <p className="field-error">{fieldErrors.saleSourceId}</p>
+                    ) : !saleSourcesQuery.isLoading && saleSourceOptions.length === 0 ? (
+                      <p className="field-help">Manbalar hali qo&apos;shilmagan. Ularni Sozlamalar sahifasida qo&apos;shing.</p>
+                    ) : null}
+                  </div>
                 </div>
+
 
                 <div className="panel-inset grid grid-cols-1 gap-4 md:grid-cols-3">
                   <div>

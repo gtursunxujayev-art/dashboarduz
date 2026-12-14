@@ -8,7 +8,7 @@ import { type FieldErrors, formatDateForInput, getTelegramDispatchWarning, TELEG
 import type { useIncomeForm } from './use-income-form';
 
 export function useIncomeActions(base: ReturnType<typeof useIncomeForm>) {
-  const { canUseRepayment, courseId, coursePriceAmount, createIncomeMutation, customerName, customerNumber, deadline, debtSourceIncomeId, deleteIncomeMutation, editForm, editSubTariffOptions, entryDate, exportDateFrom, exportDateTo, exportIncomesMutation, isAdmin, isExistingCustomer, managerUserId, paymentAmount, resolvedEditSubTariffId, setCourseId, setCoursePriceInput, setCustomerName, setCustomerNumber, setDeadline, setDebtSourceIncomeId, setDeletingIncomeId, setEditError, setEditForm, setEntryDate, setError, setExportError, setExportSuccess, setFieldErrors, setManagerUserId, setPaymentInput, setSkipTelegramNotification, setSubTariffId, setSuccess, setTariffId, setTelegramUsername, setType, skipTelegramNotification, sourceDebtAmount, subTariffId, subTariffOptions, tariffId, telegramUsername, type, updateIncomeMutation, utils } = base;
+  const { canUseRepayment, saleSourceId, setSaleSourceId, saleSourceOptions, courseId, coursePriceAmount, createIncomeMutation, customerName, customerNumber, deadline, debtSourceIncomeId, deleteIncomeMutation, editForm, editSubTariffOptions, entryDate, exportDateFrom, exportDateTo, exportIncomesMutation, isAdmin, isExistingCustomer, managerUserId, paymentAmount, resolvedEditSubTariffId, setCourseId, setCoursePriceInput, setCustomerName, setCustomerNumber, setDeadline, setDebtSourceIncomeId, setDeletingIncomeId, setEditError, setEditForm, setEntryDate, setError, setExportError, setExportSuccess, setFieldErrors, setManagerUserId, setPaymentInput, setSkipTelegramNotification, setSubTariffId, setSuccess, setTariffId, setTelegramUsername, setType, skipTelegramNotification, sourceDebtAmount, subTariffId, subTariffOptions, tariffId, telegramUsername, type, updateIncomeMutation, utils } = base;
 
   const handleDeleteIncome = async (incomeId: string) => {
     if (!isAdmin) {
@@ -227,6 +227,7 @@ export function useIncomeActions(base: ReturnType<typeof useIncomeForm>) {
       if (!courseId) nextErrors.courseId = 'Kurs tanlang.';
       if (!tariffId) nextErrors.tariffId = 'Tarif tanlang.';
       if (subTariffOptions.length > 0 && !subTariffId) nextErrors.subTariffId = 'Subtarif tanlang.';
+      if (saleSourceOptions.length > 0 && !saleSourceId) nextErrors.saleSourceId = 'Mijoz qayerdan kelganini tanlang.';
       if (coursePriceAmount <= 0) nextErrors.coursePriceInput = "Kurs narxi 0 dan katta bo'lsin.";
       if (paymentAmount < 0) nextErrors.paymentInput = "To'lov manfiy bo'lishi mumkin emas.";
     }
@@ -260,6 +261,7 @@ export function useIncomeActions(base: ReturnType<typeof useIncomeForm>) {
         courseId: type === 'new_sale' ? courseId : undefined,
         tariffId: type === 'new_sale' ? tariffId : undefined,
         subTariffId: type === 'new_sale' ? (subTariffId || undefined) : undefined,
+        saleSourceId: type === 'new_sale' ? (saleSourceId || undefined) : undefined,
         coursePriceAmount: type === 'new_sale' ? coursePriceAmount : undefined,
         paymentAmount,
         deadline: deadline || undefined,
@@ -281,6 +283,7 @@ export function useIncomeActions(base: ReturnType<typeof useIncomeForm>) {
       setCourseId('');
       setTariffId('');
       setSubTariffId('');
+      setSaleSourceId('');
       setCoursePriceInput('');
       setPaymentInput('');
       setSkipTelegramNotification(false);
