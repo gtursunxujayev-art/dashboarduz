@@ -20,6 +20,8 @@ const updateIncomeSchema = z.object({
   tariffId: z.string().uuid().optional(),
   subTariffId: z.string().uuid().nullable().optional(),
   coursePriceAmount: z.number().int().min(0).optional(),
+  /** New sale only: "Qayerdan". Required while the workspace has active sources. */
+  saleSourceId: z.string().uuid().nullable().optional(),
 });
 
 /**
@@ -73,6 +75,7 @@ export const incomeUpdateProcedures = {
           relatedDebtIncomeId: true,
           lifecycleStatus: true,
           legacyImportMeta: true,
+          saleSourceId: true,
           customer: {
             select: {
               profileCourseId: true,
@@ -204,7 +207,10 @@ export const incomeUpdateProcedures = {
           });
         }
 
-        const [course, tariff, activeSubTariffCount] = await Promise.all([
+        // "Qayerdan": a new choice must be an active source; keeping the sale's current one is always allowed.
+        const nextSaleSourceId = input.saleSourceId === undefined ? income.saleSourceId : input.saleSourceId;
+        const isNewSaleSource = Boolean(nextSaleSourceId && nextSaleSourceId !== income.saleSourceId);
+        const [course, tariff, activeSubTariffCount, activeSaleSourceCount, chosenSaleSource] = await Promise.all([
           ctx.db.course.findFirst({
             where: {
               id: nextCourseId,
@@ -229,10 +235,21 @@ export const incomeUpdateProcedures = {
               isActive: true,
             },
           }),
+          ctx.db.saleSource.count({ where: { tenantId: ctx.tenantId, isActive: true } }),
+          isNewSaleSource
+            ? ctx.db.saleSource.findFirst({ where: { id: String(nextSaleSourceId), tenantId: ctx.tenantId, isActive: true }, select: { id: true } })
+            : Promise.resolve(null),
         ]);
 
         if (!course || !tariff) {
           throw new TRPCError({ code: 'BAD_REQUEST', message: 'Course or tariff not found.' });
+        }
+
+        if (isNewSaleSource && !chosenSaleSource) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: "Tanlangan 'Qayerdan' manbasi topilmadi." });
+        }
+        if (!nextSaleSourceId && activeSaleSourceCount > 0) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: 'Mijoz qayerdan kelganini tanlang.' });
         }
 
         if (activeSubTariffCount > 0 && !requestedSubTariffId) {
@@ -300,6 +317,7 @@ export const incomeUpdateProcedures = {
               paymentAmount: nextPaymentAmount,
               remainingDebtAmount: sourceRemainingDebtAmount,
               legacyImportMeta: withSaleSubTariffMeta(income.legacyImportMeta, nextSubTariffId),
+              saleSourceId: nextSaleSourceId,
             },
           });
 

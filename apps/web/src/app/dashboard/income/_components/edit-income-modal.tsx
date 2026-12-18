@@ -24,7 +24,11 @@ function SheetSection({ title, icon: SectionIcon, children }: { title: ReactNode
 }
 
 export function EditIncomeModal({ vm }: { vm: IncomePageModel }) {
-  const { closeEditIncome, editDebtAfterFirstPayment, editError, editForm, editSubTariffOptions, editTariffOptions, groupedCourseOptions, handleSaveIncomeEdit, isAdmin, managers, setEditForm, updateIncomeMutation } = vm;
+  const { closeEditIncome, editDebtAfterFirstPayment, editError, editForm, editSubTariffOptions, editTariffOptions, groupedCourseOptions, handleSaveIncomeEdit, isAdmin, managers, saleSourceOptions, saleSourcesQuery, setEditForm, updateIncomeMutation } = vm;
+  // Keep a sale's current source selectable even if it was archived since.
+  const currentSaleSource = editForm?.saleSourceId && !saleSourceOptions.some((source) => source.id === editForm.saleSourceId)
+    ? { id: editForm.saleSourceId, name: 'Arxivlangan manba' }
+    : null;
 
   return (
     <>
@@ -166,6 +170,24 @@ export function EditIncomeModal({ vm }: { vm: IncomePageModel }) {
                         </select>
                       </div>
                     )}
+
+                    <div>
+                      <label className="field-label">Qayerdan</label>
+                      <select
+                        value={editForm.saleSourceId}
+                        onChange={(event) => setEditForm((prev) => (prev ? { ...prev, saleSourceId: event.target.value } : prev))}
+                        disabled={saleSourcesQuery.isLoading || (saleSourceOptions.length === 0 && !currentSaleSource)}
+                        className="field"
+                      >
+                        <option value="">{saleSourcesQuery.isLoading ? 'Yuklanmoqda...' : 'Manbani tanlang'}</option>
+                        {currentSaleSource && <option value={currentSaleSource.id}>{currentSaleSource.name}</option>}
+                        {saleSourceOptions.map((source) => (
+                          <option key={source.id} value={source.id}>
+                            {source.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
 
                   <div className="panel-inset grid grid-cols-1 gap-4 sm:grid-cols-2">

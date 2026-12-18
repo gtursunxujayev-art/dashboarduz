@@ -24,6 +24,7 @@ export type EditIncomeForm = {
   tariffId: string;
   subTariffId: string;
   coursePriceInput: string;
+  saleSourceId: string;
 };
 
 type SubTariffOptionLike = {

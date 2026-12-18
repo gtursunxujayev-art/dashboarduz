@@ -129,6 +129,7 @@ export function useIncomeActions(base: ReturnType<typeof useIncomeForm>) {
         : ''
       ),
       coursePriceInput: formatAmountDigits(income.coursePriceAmount || 0),
+      saleSourceId: income.saleSourceId || '',
     });
   };
   const closeEditIncome = () => {
@@ -188,6 +189,11 @@ export function useIncomeActions(base: ReturnType<typeof useIncomeForm>) {
       }
       payload.subTariffId = editSubTariffOptions.length > 0 ? resolvedEditSubTariffId : null;
       payload.coursePriceAmount = coursePriceAmountValue;
+      if (saleSourceOptions.length > 0 && !editForm.saleSourceId) {
+        setEditError('Mijoz qayerdan kelganini tanlang.');
+        return;
+      }
+      payload.saleSourceId = editForm.saleSourceId || null;
     }
 
     try {
