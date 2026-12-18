@@ -171,7 +171,7 @@ export function UserEditSheet(props: Props) {
             disabled={!needsMapping}
             className="field min-w-0"
           >
-            <option value="">{needsMapping ? 'AmoCRM menejerini tanlang' : 'Bu rol uchun shart emas'}</option>
+            <option value="">{needsMapping ? 'AmoCRM menejeri (ixtiyoriy)' : 'Bu rol uchun shart emas'}</option>
             {amocrmManagers.map((manager: any) => (
               <option key={manager.id} value={manager.id}>
                 {manager.name}

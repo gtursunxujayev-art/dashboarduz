@@ -31,13 +31,7 @@ export const userAccountProcedures = {
 
       assertCanAssignRoles(ctx.user.roles, [role]);
 
-      if (roleNeedsManagerMapping(role) && !input.amocrmResponsibleUserId) {
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message: 'AmoCRM manager mapping is required for Agent/OnlineAgent/OfflineAgent/TeamLeader users.',
-        });
-      }
-
+      // The amoCRM manager link is optional: it can be set later from the edit sheet.
       const createData: Prisma.UserUncheckedCreateInput = {
         tenantId: ctx.tenantId,
         name: input.name?.trim() || null,

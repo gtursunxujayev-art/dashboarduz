@@ -140,13 +140,21 @@ describe('users.create', () => {
     });
   });
 
-  it('requires an amoCRM mapping for agents and rejects a phone already in use', async () => {
+  it('creates an agent without an amoCRM mapping', async () => {
     mockLookup.mockResolvedValue(null);
-    expect(await rejection(caller().create({ role: 'Agent' }))).toMatchObject({
-      code: 'BAD_REQUEST',
-      message: 'AmoCRM manager mapping is required for Agent/OnlineAgent/OfflineAgent/TeamLeader users.',
-    });
+    mockDb.user.create.mockImplementation(({ data }: { data: { username: string } }) => Promise.resolve({
+      id: TARGET_ID, username: data.username, name: null, roles: ['TeamLeader'],
+    }));
 
+    await caller().create({ role: 'TeamLeader' });
+
+    expect(mockDb.user.create.mock.calls[0][0].data).toMatchObject({
+      roles: ['TeamLeader'],
+      amocrmResponsibleUserId: null,
+    });
+  });
+
+  it('rejects a phone already in use', async () => {
     // Login check: free; phone check: taken.
     mockLookup.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'someone' });
     expect(await rejection(caller().create({ role: 'Finance', phone: '998901112233' }))).toMatchObject({
