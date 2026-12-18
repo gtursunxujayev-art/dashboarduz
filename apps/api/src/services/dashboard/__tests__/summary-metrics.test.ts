@@ -91,7 +91,12 @@ describe('sales and income summaries', () => {
       { managerUserId: 'a', type: 'repayment', paymentAmount: 6, coursePriceAmount: null, debtAmount: null, course: { name: 'Intensiv', category: 'intensive' } },
       { managerUserId: 'b', type: 'repayment', paymentAmount: null, coursePriceAmount: null, debtAmount: null, course: null },
     ]);
+    const withExtra = summarizeIncomeByManager([
+      { managerUserId: 'c', type: 'new_sale', paymentAmount: 3, coursePriceAmount: 3, debtAmount: 0, course: { name: 'Xizmat', category: 'additional_service' } },
+    ]);
 
+    // Qo'shimcha xizmat: income and agreement amount count, the sale does not.
+    expect(withExtra.salesByManager.get('c')).toEqual({ sales: 0, agreementsAmount: 3, incomeAmount: 3 });
     expect(result.totalIncomeAmount).toBe(10);
     expect([result.onlineSalesIncomeAmount, result.offlineSalesIncomeAmount, result.intensiveSalesIncomeAmount]).toEqual([4, 0, 6]);
     expect([...result.salesByManager]).toEqual([

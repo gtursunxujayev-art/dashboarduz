@@ -62,6 +62,20 @@ describe('Telegram group summaries', () => {
     });
   });
 
+  it('puts Qo‘shimcha xizmat income in the seller’s group without counting it as a new sale', () => {
+    const extra = { id: 'course-extra', name: 'Konsultatsiya', category: 'additional_service' };
+    const onlineExtra = row({ id: 'extra-1', courseId: 'course-extra', course: extra, paymentAmount: 300_000, manager: { roles: ['OnlineAgent'] } });
+    const offlineExtra = row({ id: 'extra-2', courseId: 'course-extra', course: extra, paymentAmount: 200_000, manager: { roles: ['OfflineAgent'] } });
+    const metrics = aggregateTelegramGroupSummaries({
+      rows: [onlineExtra, offlineExtra],
+      ancestors: [onlineExtra, offlineExtra],
+      selectedCourseIds: new Set(),
+    });
+
+    expect(metrics.online).toMatchObject({ newSalesCount: 0, totalIncome: 300_000, newIncome: 300_000 });
+    expect(metrics.offline).toMatchObject({ newSalesCount: 0, totalIncome: 200_000, newIncome: 200_000 });
+  });
+
   it('includes selected intensive totals but omits unselected extra lines', () => {
     const intensive = row({
       id: 'intensive-sale', courseId: 'intensive-course', paymentAmount: 2_000_000,

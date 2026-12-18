@@ -100,7 +100,15 @@ export function courseScopedIncomeWhere(courseIds: string[]) {
   };
 }
 
-type LeaderboardIncomeRow = { managerUserId: string; paymentAmount: number; entryDate: Date; type: string };
+type LeaderboardIncomeRow = { managerUserId: string; paymentAmount: number; entryDate: Date; type: string; courseId?: string | null };
+
+/**
+ * Whether a row counts as a sale. Qo'shimcha xizmat sales (`uncountedCourseIds`) add income and bonus
+ * but are not counted as sales.
+ */
+export function isCountedSale(row: { type: string; courseId?: string | null }, uncountedCourseIds?: ReadonlySet<string>): boolean {
+  return row.type === 'new_sale' && !(row.courseId && uncountedCourseIds?.has(row.courseId));
+}
 
 /**
  * Per-agent numbers for a board. A board belongs to a group of agents (by role), and `rows` is the board's period:
@@ -111,6 +119,8 @@ export function summarizeLeaderboardAgents(params: {
   agentIds: string[];
   rows: LeaderboardIncomeRow[];
   todayStart: Date;
+  /** Qo'shimcha xizmat courses: their income counts, their sales do not. */
+  uncountedCourseIds?: ReadonlySet<string>;
 }) {
   const wanted = new Set(params.agentIds);
   const income = new Map<string, number>();
@@ -123,7 +133,7 @@ export function summarizeLeaderboardAgents(params: {
     if (row.entryDate >= params.todayStart) {
       todayIncome.set(row.managerUserId, (todayIncome.get(row.managerUserId) || 0) + (row.paymentAmount || 0));
     }
-    if (row.type === 'new_sale') {
+    if (isCountedSale(row, params.uncountedCourseIds)) {
       salesCount.set(row.managerUserId, (salesCount.get(row.managerUserId) || 0) + 1);
     }
   }
@@ -450,6 +460,7 @@ export const incomeRowSelect = {
   managerUserId: true,
   paymentAmount: true,
   entryDate: true,
+  courseId: true,
 } as const;
 
 /**

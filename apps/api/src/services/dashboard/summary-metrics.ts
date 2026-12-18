@@ -191,7 +191,8 @@ export function summarizeIncomeByManager(incomes: SummaryIncomeRow[]) {
 
     current.incomeAmount += paymentAmount;
     if (income.type === 'new_sale') {
-      current.sales += 1;
+      // Qo'shimcha xizmat adds income and agreement amount but is not counted as a sale.
+      if (category !== 'additional_service') current.sales += 1;
       current.agreementsAmount += resolveSaleAgreementAmount(income);
     }
     salesByManager.set(income.managerUserId, current);

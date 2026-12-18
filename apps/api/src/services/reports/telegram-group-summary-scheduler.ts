@@ -1,5 +1,5 @@
 import { type DbClient, systemPrisma } from '@dashboarduz/db';
-import { courseCategoryLabel, formatSomAmount, fromTashkentLocalParts, type ManagerGroup, shiftToTashkent } from '@dashboarduz/shared';
+import { courseCategoryLabel, formatSomAmount, fromTashkentLocalParts, type ManagerGroup, resolveRoleGroup, shiftToTashkent } from '@dashboarduz/shared';
 
 import { thrownText } from '../../lib/errors';
 import { createIntervalJob } from '../../lib/interval-job';
@@ -45,6 +45,7 @@ export type SummaryIncomeRow = {
   debtAmount: number | null;
   courseId: string | null;
   course: { id: string; name: string; category: string } | null;
+  manager?: { roles: string[] } | null;
 };
 
 type TelegramIntegration = {
@@ -151,15 +152,19 @@ export function aggregateTelegramGroupSummaries(params: {
 
     if (isTechnicalNewSale(root)) continue;
     const category = classifyCourse(root.course?.category || root.course?.name);
-    // Same split as the live leaderboard: online courses on one side, everything else (offline, intensive,
-    // additional services, courseless rows) on the offline side, so the two totals always add up to all income.
-    const group = category === 'online' ? 'online' : 'offline';
+    // Online courses on one side, everything else (offline, intensive, courseless rows) on the offline side, so the
+    // two totals always add up to all income. Qo'shimcha xizmat goes to the selling manager's own group, and its
+    // income counts there without counting as a new sale.
+    const isAdditionalService = category === 'additional_service';
+    const group = category === 'online' || (isAdditionalService && resolveRoleGroup(row.manager?.roles) === 'online')
+      ? 'online'
+      : 'offline';
     const metrics = result[group];
     const amount = Number(row.paymentAmount || 0);
 
     metrics.totalIncome += amount;
     if (row.type === 'new_sale') {
-      metrics.newSalesCount += 1;
+      if (!isAdditionalService) metrics.newSalesCount += 1;
       metrics.newIncome += amount;
     } else {
       metrics.debtIncome += amount;
@@ -196,6 +201,7 @@ async function loadSummaryRows(db: DbClient, tenantId: string, start: Date, end:
     debtAmount: true,
     courseId: true,
     course: { select: { id: true, name: true, category: true } },
+    manager: { select: { roles: true } },
   } as const;
   const rows = await db.income.findMany({
     where: { tenantId, lifecycleStatus: 'active', entryDate: { gte: start, lte: end } },

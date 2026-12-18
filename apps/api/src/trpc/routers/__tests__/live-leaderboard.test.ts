@@ -71,6 +71,22 @@ describe('live leaderboard numbers', () => {
     expect(stats.income.has('someone-else')).toBe(false);
   });
 
+  it('adds Qo‘shimcha xizmat income without counting it as a sale', () => {
+    const entryDate = new Date('2026-09-30T10:00:00+05:00');
+    const stats = summarizeLeaderboardAgents({
+      agentIds: ['agent'],
+      todayStart: new Date('2026-09-30T00:00:00+05:00'),
+      uncountedCourseIds: new Set(['extra-course']),
+      rows: [
+        { managerUserId: 'agent', type: 'new_sale', courseId: 'course', paymentAmount: 4_000_000, entryDate },
+        { managerUserId: 'agent', type: 'new_sale', courseId: 'extra-course', paymentAmount: 500_000, entryDate },
+      ],
+    });
+
+    expect(stats.income.get('agent')).toBe(4_500_000);
+    expect(stats.salesCount.get('agent')).toBe(1);
+  });
+
   it('adds up bonus across months but only for the selected courses', () => {
     const bonusItem = (agentUserId: string, courseId: string | null, bonusAmount: number, eventDate: string) => ({
       agentUserId, courseId, bonusAmount, eventDate: new Date(eventDate),

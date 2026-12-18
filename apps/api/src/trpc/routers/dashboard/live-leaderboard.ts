@@ -5,7 +5,7 @@ import { calculateBonusRange } from '../../../services/bonus-engine';
 import { buildCacheKey, getOrSet } from '../../../services/cache';
 import { countedCallsWhere } from '../../../services/calls-source';
 import { getCorporateCallDurationByManager } from '../../../services/corporate-call-durations';
-import { type AgentGroup, boardIncomeWhere, canReadLiveLeaderboard, courseScopedIncomeWhere, getAgentLabel, groupAgentRoles, incomeRowSelect, type LeaderboardAgent, loadAdditionalServiceCourseIds, loadAgreementBonusAndDebt, loadPreviousOnlineCourses, mergeAgreementBonusAndDebt, pickLeaderboardWinner, projectMonthlyKutilma, resolveAgentGroup, sumBonusByAgent, sumCourseBonusByAgent, summarizeLeaderboardAgents } from '../../../services/dashboard/live-leaderboard';
+import { type AgentGroup, boardIncomeWhere, canReadLiveLeaderboard, courseScopedIncomeWhere, getAgentLabel, groupAgentRoles, incomeRowSelect, isCountedSale, type LeaderboardAgent, loadAdditionalServiceCourseIds, loadAgreementBonusAndDebt, loadPreviousOnlineCourses, mergeAgreementBonusAndDebt, pickLeaderboardWinner, projectMonthlyKutilma, resolveAgentGroup, sumBonusByAgent, sumCourseBonusByAgent, summarizeLeaderboardAgents } from '../../../services/dashboard/live-leaderboard';
 import { INCOME_LIFECYCLE_ACTIVE } from '../../../services/income-chain';
 import { excludeTechnicalRows, loadTechnicalSaleIdsForRows } from '../../../services/income-facts';
 
@@ -72,7 +72,9 @@ export const liveLeaderboardProcedures = {
         select: incomeRowSelect,
       });
       const rows = excludeTechnicalRows(rowsRaw, await loadTechnicalSaleIdsForRows(ctx.tenantId, rowsRaw, ctx.db));
-      const stats = summarizeLeaderboardAgents({ agentIds, rows, todayStart: previousMonthEnd });
+      const stats = summarizeLeaderboardAgents({
+        agentIds, rows, todayStart: previousMonthEnd, uncountedCourseIds: new Set(await loadAdditionalServiceCourseIds(ctx.tenantId, ctx.db)),
+      });
       // Payroll bonus of last month from the bonus engine: the same number the Bonus page shows (payments and
       // closures in the month, repayments of earlier sales included), not the Kutilma estimate of the live boards.
       const bonusByAgent = sumBonusByAgent(
@@ -144,7 +146,7 @@ export const liveLeaderboardProcedures = {
         loadAgreementBonusAndDebt({ tenantId: ctx.tenantId, agentIds, saleWhere: { courseId: { in: previousCourseIds } }, now, db: ctx.db }),
       ]);
       const rows = excludeTechnicalRows(rowsRaw, await loadTechnicalSaleIdsForRows(ctx.tenantId, rowsRaw, ctx.db));
-      const stats = summarizeLeaderboardAgents({ agentIds, rows, todayStart: now });
+      const stats = summarizeLeaderboardAgents({ agentIds, rows, todayStart: now, uncountedCourseIds: new Set(extraCourseIds) });
 
       winner = pickLeaderboardWinner(groupedAgents, stats, previous.bonus);
     }
@@ -353,12 +355,13 @@ export const liveLeaderboardProcedures = {
     const weekRows = rows.filter((row) => row.entryDate >= weekStart);
     const todayRows = rows.filter((row) => row.entryDate >= todayStart);
     // Sales counts use the payment date (entryDate), like every other number, not when the row was typed in.
-    const todaySalesCount = todayRows.filter((row) => row.type === 'new_sale').length;
+    const uncountedCourseIds = new Set(extraCourseIds);
+    const todaySalesCount = todayRows.filter((row) => isCountedSale(row, uncountedCourseIds)).length;
     const yesterdaySalesCount = rows.filter((row) => (
-      row.type === 'new_sale' && row.entryDate >= yesterdayStart && row.entryDate < todayStart
+      isCountedSale(row, uncountedCourseIds) && row.entryDate >= yesterdayStart && row.entryDate < todayStart
     )).length;
 
-    const stats = summarizeLeaderboardAgents({ agentIds, rows: periodRows, todayStart });
+    const stats = summarizeLeaderboardAgents({ agentIds, rows: periodRows, todayStart, uncountedCourseIds });
     const bonusFactByAgent = sumCourseBonusByAgent(offlineMonthBonus?.items || [], agentIds, offlineBonusCourseIds);
     const currentMonthPolicy = offlineMonthBonus?.months[offlineMonthBonus.months.length - 1]?.policy;
     const bonusByAgent = offlineMonthBonus && currentMonthPolicy
